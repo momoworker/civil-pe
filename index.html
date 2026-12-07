@@ -265,10 +265,10 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         <span class="text-base sm:text-lg font-bold tracking-tight text-zinc-900">토목시공기술사</span>
       </div>
 
-      <!-- Desktop 6-Tab Nav: 기출문제 · 서브노트 · 암기·연습 · 자료실 · 마음가짐 · 내 현황 -->
+      <!-- Desktop 6-Tab Nav: 개념·노트 · 기출문제 · 암기·연습 · 자료실 · 마음가짐 · 내 현황 -->
       <nav class="hidden sm:flex items-center gap-1 md:gap-2" id="desktop-nav" role="tablist" aria-label="주요 메뉴">
-        <button data-tab="bank" role="tab" aria-selected="true" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">기출문제</button>
-        <button data-tab="notes" role="tab" aria-selected="false" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">개념·노트</button>
+        <button data-tab="notes" role="tab" aria-selected="true" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">개념·노트</button>
+        <button data-tab="bank" role="tab" aria-selected="false" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">기출문제</button>
         <button data-tab="study" role="tab" aria-selected="false" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">암기·연습</button>
         <button data-tab="archive" role="tab" aria-selected="false" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">자료실</button>
         <button data-tab="mindset" role="tab" aria-selected="false" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">마음가짐</button>
@@ -295,8 +295,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
     <!-- Mobile 6-Tab Bar (2x3 Clean Grid) -->
     <div class="sm:hidden border-t border-zinc-200 bg-zinc-50 px-2.5 py-2 grid grid-cols-3 gap-1.5" role="tablist" aria-label="모바일 주요 메뉴">
-      <button data-tab="bank" role="tab" aria-selected="true" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">기출문제</button>
-      <button data-tab="notes" role="tab" aria-selected="false" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">개념·노트</button>
+      <button data-tab="notes" role="tab" aria-selected="true" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">개념·노트</button>
+      <button data-tab="bank" role="tab" aria-selected="false" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">기출문제</button>
       <button data-tab="study" role="tab" aria-selected="false" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">암기·연습</button>
       <button data-tab="archive" role="tab" aria-selected="false" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">자료실</button>
       <button data-tab="mindset" role="tab" aria-selected="false" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">마음가짐</button>
@@ -5119,7 +5119,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
     // --- BASIC CONCEPTS STUDY ENGINE (13 CATEGORIES · 144 TOPICS) ---
     const CONCEPT_KEY = 'civil_pe_concepts_v1';
-    const conceptState = { category: '전체', query: '', undoneOnly: false, selectedKey: '', doneMap: {} };
+    const CONCEPT_TYPED_KEY = 'civil_pe_concepts_typed_v1';
+    const conceptState = { category: '전체', query: '', undoneOnly: false, selectedKey: '', doneMap: {}, typedMap: {}, mode: 'read', typeSubMode: 'copy' };
 
     function getAllConceptItems() {
       const items = [];
@@ -5136,12 +5137,15 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       try {
         const raw = localStorage.getItem(CONCEPT_KEY);
         if (raw) conceptState.doneMap = JSON.parse(raw) || {};
+        const rawT = localStorage.getItem(CONCEPT_TYPED_KEY);
+        if (rawT) conceptState.typedMap = JSON.parse(rawT) || {};
       } catch (e) {}
     }
 
     function saveConceptProgress() {
       try {
         localStorage.setItem(CONCEPT_KEY, JSON.stringify(conceptState.doneMap));
+        localStorage.setItem(CONCEPT_TYPED_KEY, JSON.stringify(conceptState.typedMap));
         markStorageStatus(true);
       } catch (e) {
         markStorageStatus(false);
@@ -5153,6 +5157,84 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       if (!sel) return;
       sel.innerHTML = CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${c === '전체' ? '전체 공종 (13)' : escapeHtml(c)}</option>`).join('');
       sel.value = conceptState.category;
+    }
+
+    // 영문 대소문자 구분 없이 정답 인정 + 가운데점(·)은 쉼표/공백/생략 모두 자연스럽게 인정
+    function matchConceptChar(targetCh, typedCh) {
+      if (targetCh === typedCh) return true;
+      if (targetCh.toLowerCase() === typedCh.toLowerCase()) return true;
+      return false;
+    }
+
+    function alignConceptTyping(target, typed, composing) {
+      const states = [];
+      let ti = 0, ui = 0;
+      let compared = 0, correct = 0;
+      while (ti < target.length) {
+        const tch = target[ti];
+        if (ui >= typed.length) {
+          states.push(states.some(s => s === 'cursor') ? 'rest' : 'cursor');
+          ti++;
+          continue;
+        }
+        const uch = typed[ui];
+        const isComp = composing && ui === typed.length - 1;
+        if (tch === '·') {
+          if (uch === '·' || uch === ',' || uch === ' ' || uch === '.' || uch === '/') {
+            states.push('ok');
+            compared++; correct++;
+            ti++; ui++;
+          } else if (ti + 1 < target.length && (isComp || matchConceptChar(target[ti + 1], uch))) {
+            // 가운데점(·)을 생략하고 바로 다음 글자를 입력한 경우 자동 통과
+            states.push('ok');
+            ti++;
+          } else if (isComp) {
+            states.push('comp');
+            ti++; ui++;
+          } else {
+            states.push('err');
+            compared++;
+            ti++; ui++;
+          }
+          continue;
+        }
+        if (isComp) {
+          states.push('comp');
+          ti++; ui++;
+        } else if (matchConceptChar(tch, uch)) {
+          states.push('ok');
+          compared++; correct++;
+          ti++; ui++;
+        } else {
+          states.push('err');
+          compared++;
+          ti++; ui++;
+        }
+      }
+      const pct = compared ? Math.round((correct / compared) * 100) : 0;
+      const reachedEnd = !states.includes('cursor') && !states.includes('rest');
+      const finished = !composing && reachedEnd && compared > 0 && pct >= 90;
+      return { states, compared, correct, pct, finished };
+    }
+
+    function renderTypingDiffHtml(target, typed, composing) {
+      const { states } = alignConceptTyping(target, typed, composing);
+      let out = '';
+      for (let i = 0; i < target.length; i++) {
+        const safe = escapeHtml(target[i]);
+        const st = states[i];
+        if (st === 'ok') out += `<span class="text-emerald-700 bg-emerald-50 rounded-[2px]">${safe}</span>`;
+        else if (st === 'comp') out += `<span class="bg-blue-100 text-blue-800 rounded-[2px]">${safe}</span>`;
+        else if (st === 'err') out += `<span class="text-red-700 bg-red-100 underline decoration-red-400 rounded-[2px]">${safe}</span>`;
+        else if (st === 'cursor') out += `<span class="border-b-2 border-blue-600 text-zinc-900 font-semibold">${safe}</span>`;
+        else out += `<span class="text-zinc-500">${safe}</span>`;
+      }
+      return out;
+    }
+
+    function calcTypingAccuracy(target, typed, composing) {
+      const { compared, correct, pct, finished } = alignConceptTyping(target, typed, composing);
+      return { compared, correct, pct, finished };
     }
 
     function renderConcepts() {
@@ -5189,11 +5271,15 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       listEl.innerHTML = filtered.map(it => {
         const active = it.key === conceptState.selectedKey;
         const done = !!conceptState.doneMap[it.key];
+        const tCnt = conceptState.typedMap[it.key] || 0;
         return `
           <button data-ckey="${escapeHtml(it.key)}" class="concept-row w-full text-left px-4 py-3 transition-colors ${active ? 'bg-zinc-100/90' : 'hover:bg-zinc-50'}">
             <div class="flex items-center justify-between gap-2 text-[11px] text-zinc-500 mb-0.5">
               <span class="truncate">${escapeHtml(it.cat)}</span>
-              ${done ? '<span class="text-emerald-600 font-semibold shrink-0">이해 ✓</span>' : `<span class="font-mono shrink-0">기출 ${it.count}</span>`}
+              <span class="flex items-center gap-1.5 shrink-0">
+                ${tCnt > 0 ? `<span class="text-blue-600 font-semibold">필사 ${tCnt}</span>` : ''}
+                ${done ? '<span class="text-emerald-600 font-semibold">이해 ✓</span>' : `<span class="font-mono">기출 ${it.count}</span>`}
+              </span>
             </div>
             <p class="text-sm font-semibold text-zinc-900 leading-snug">${escapeHtml(it.subcat)}</p>
           </button>
@@ -5207,9 +5293,17 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         });
       });
 
-      const cur = filtered.find(it => it.key === conceptState.selectedKey) || filtered[0];
+      const curIdx = filtered.findIndex(it => it.key === conceptState.selectedKey);
+      const cur = curIdx >= 0 ? filtered[curIdx] : filtered[0];
+      const nextItem = filtered[(curIdx + 1) % filtered.length];
       const done = !!conceptState.doneMap[cur.key];
+      const typedCount = conceptState.typedMap[cur.key] || 0;
       const [defTxt, mechTxt, qcTxt, kcsHints] = cur.info;
+      const blocks = [
+        { title: '1. 공학적 정의 및 핵심 개념', text: defTxt, boxCls: 'bg-blue-50/60 border-blue-100', titleCls: 'text-blue-800' },
+        { title: '2. 원리 · 발생 메커니즘 · 공법 분류', text: mechTxt, boxCls: 'bg-zinc-50 border-zinc-200/70', titleCls: 'text-zinc-700' },
+        { title: '3. 현장 시공 · 품질 · 안전 · 계측 포인트', text: qcTxt, boxCls: 'bg-zinc-50 border-zinc-200/70', titleCls: 'text-zinc-700' }
+      ];
 
       // Related KCS from KCS_DB
       const kcsMatched = [];
@@ -5229,14 +5323,80 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       // Recent past questions in this subcategory
       const recentQs = BANK_DATA.filter(item => item[3] === cur.cat && item[4] === cur.subcat).slice(0, 5);
 
+      const isTypeMode = conceptState.mode === 'type';
+      const isBlind = conceptState.typeSubMode === 'blind';
+
+      const bodyHtml = !isTypeMode ? `
+        <div class="space-y-3.5 text-sm leading-relaxed">
+          ${blocks.map(b => `
+            <div class="p-4 rounded-xl border ${b.boxCls}">
+              <p class="text-xs font-bold ${b.titleCls} mb-1">${b.title}</p>
+              <p class="text-zinc-900">${escapeHtml(b.text)}</p>
+            </div>
+          `).join('')}
+        </div>
+      ` : `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-zinc-50 border border-zinc-200/80">
+            <div class="inline-flex rounded-lg bg-zinc-200/70 p-0.5 text-xs font-semibold">
+              <button id="btn-ct-copy" class="px-2.5 py-1 rounded-md transition-colors ${!isBlind ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'}">따라 치기 (필사)</button>
+              <button id="btn-ct-blind" class="px-2.5 py-1 rounded-md transition-colors ${isBlind ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'}">가리고 치기 (암기)</button>
+            </div>
+            <div class="flex items-center gap-2.5 text-xs">
+              <span id="ct-status-pill" class="font-mono font-semibold text-zinc-700">완료 0/3 · 정확도 --%</span>
+              <button id="btn-ct-reset" class="px-2.5 py-1 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-600 font-medium">초기화</button>
+            </div>
+          </div>
+
+          <div id="ct-complete-banner" class="hidden p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-bold text-emerald-900" id="ct-complete-title">필사 완료!</p>
+              <p class="text-xs text-emerald-700 mt-0.5">직접 타이핑해서 머릿속에 새겼습니다. 바로 가리고 치기로 확인하거나 다음 개념으로 넘어가세요.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${!isBlind ? '<button id="btn-ct-try-blind" class="px-3 py-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 text-xs font-semibold">가리고 한 번 더</button>' : ''}
+              <button id="btn-ct-done-next" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">이해 완료 & 다음 개념 →</button>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            ${blocks.map((b, idx) => `
+              <div class="p-4 rounded-xl border ${b.boxCls} space-y-2.5" id="ct-card-${idx}">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-xs font-bold ${b.titleCls}">${b.title}</p>
+                  <div class="flex items-center gap-2">
+                    ${isBlind ? `<button type="button" data-peek="${idx}" class="btn-ct-peek px-2 py-0.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-100 text-[11px] font-medium text-zinc-600">힌트 보기</button>` : ''}
+                    <span id="ct-badge-${idx}" class="text-[11px] font-mono text-zinc-500">0 / ${b.text.length}자</span>
+                  </div>
+                </div>
+                <div id="ct-target-${idx}" class="text-sm leading-relaxed select-none transition-all ${isBlind ? 'blur-sm opacity-40' : ''}">${isBlind ? escapeHtml(b.text) : renderTypingDiffHtml(b.text, '', false)}</div>
+                <textarea id="ct-input-${idx}" rows="2" spellcheck="false" autocomplete="off"
+                  placeholder="${isBlind ? '기억나는 핵심 키워드와 문장을 직접 쳐보세요...' : '위 문장을 따라 쳐보세요 (영문 대소문자 자유 · 가운데점 · 는 띄어쓰기/생략 모두 인정)'}"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-zinc-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 outline-none text-sm leading-relaxed resize-y"></textarea>
+              </div>
+            `).join('')}
+          </div>
+
+          ${isBlind ? `
+            <div class="flex justify-end gap-2">
+              <button id="btn-ct-blind-check" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">원문 비교 & 필사 1회 기록</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+
       detailEl.innerHTML = `
         <div class="space-y-5">
           <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-zinc-100">
             <div>
-              <p class="text-xs font-medium text-zinc-500">${escapeHtml(cur.cat)} · 누적 기출 ${cur.count}문항</p>
+              <p class="text-xs font-medium text-zinc-500">${escapeHtml(cur.cat)} · 누적 기출 ${cur.count}문항${typedCount > 0 ? ` · 필사 ${typedCount}회` : ''}</p>
               <h2 class="text-xl font-bold text-zinc-900 mt-1">${escapeHtml(cur.subcat)}</h2>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
+              <div class="inline-flex rounded-xl bg-zinc-100 p-0.5 border border-zinc-200/80">
+                <button id="btn-concept-mode-read" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${!isTypeMode ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'}">읽기</button>
+                <button id="btn-concept-mode-type" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${isTypeMode ? 'bg-blue-600 text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-900'}">타자 연습</button>
+              </div>
               <button id="btn-concept-done" class="px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
                 done ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700'
               }">${done ? '✓ 이해 완료' : '이해 완료 표시'}</button>
@@ -5244,20 +5404,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             </div>
           </div>
 
-          <div class="space-y-3.5 text-sm leading-relaxed">
-            <div class="p-4 rounded-xl bg-blue-50/60 border border-blue-100">
-              <p class="text-xs font-bold text-blue-800 mb-1">1. 공학적 정의 및 핵심 개념</p>
-              <p class="text-zinc-900">${escapeHtml(defTxt)}</p>
-            </div>
-            <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200/70">
-              <p class="text-xs font-bold text-zinc-700 mb-1">2. 원리 · 발생 메커니즘 · 공법 분류</p>
-              <p class="text-zinc-800">${escapeHtml(mechTxt)}</p>
-            </div>
-            <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200/70">
-              <p class="text-xs font-bold text-zinc-700 mb-1">3. 현장 시공 · 품질 · 안전 · 계측 포인트</p>
-              <p class="text-zinc-800">${escapeHtml(qcTxt)}</p>
-            </div>
-          </div>
+          ${bodyHtml}
 
           ${kcsMatched.length ? `
             <div class="space-y-2 pt-2 border-t border-zinc-100">
@@ -5298,6 +5445,16 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         </div>
       `;
 
+      document.getElementById('btn-concept-mode-read').addEventListener('click', () => {
+        conceptState.mode = 'read';
+        renderConcepts();
+      });
+      document.getElementById('btn-concept-mode-type').addEventListener('click', () => {
+        conceptState.mode = 'type';
+        renderConcepts();
+        const firstInput = document.getElementById('ct-input-0');
+        if (firstInput) firstInput.focus();
+      });
       document.getElementById('btn-concept-done').addEventListener('click', () => {
         conceptState.doneMap[cur.key] = !conceptState.doneMap[cur.key];
         saveConceptProgress();
@@ -5310,9 +5467,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         document.getElementById('form-tag').value = `기본개념 · ${cur.subcat}`;
         document.getElementById('form-title').value = cur.subcat;
         document.getElementById('form-summary').value = defTxt;
-        document.getElementById('form-content').value = `1. 정의 및 개요: ${defTxt}
-2. 원리 및 분류: ${mechTxt}
-3. 시공·품질·안전관리: ${qcTxt}`;
+        document.getElementById('form-content').value = `1. 정의 및 개요: ${defTxt}\n2. 원리 및 분류: ${mechTxt}\n3. 시공·품질·안전관리: ${qcTxt}`;
         updateClozePreview();
       });
       document.getElementById('btn-concept-jump-bank').addEventListener('click', () => {
@@ -5325,6 +5480,147 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         bankState.page = 1;
         switchTab('bank');
       });
+
+      if (isTypeMode) {
+        const completedFlags = [false, false, false];
+        let sessionRecorded = false;
+
+        const recordSessionDone = () => {
+          if (!sessionRecorded) {
+            sessionRecorded = true;
+            conceptState.typedMap[cur.key] = (conceptState.typedMap[cur.key] || 0) + 1;
+            saveConceptProgress();
+          }
+          const banner = document.getElementById('ct-complete-banner');
+          const titleEl = document.getElementById('ct-complete-title');
+          if (titleEl) titleEl.textContent = `필사 완료! (누적 ${conceptState.typedMap[cur.key]}회)`;
+          if (banner) banner.classList.remove('hidden');
+        };
+
+        const updateSummary = () => {
+          let totalCmp = 0, totalCor = 0, doneCnt = 0;
+          blocks.forEach((b, idx) => {
+            const inp = document.getElementById(`ct-input-${idx}`);
+            const val = inp ? inp.value : '';
+            const st = calcTypingAccuracy(b.text, val, false);
+            totalCmp += st.compared;
+            totalCor += st.correct;
+            if (completedFlags[idx]) doneCnt++;
+          });
+          const overallPct = totalCmp ? Math.round((totalCor / totalCmp) * 100) : null;
+          const pill = document.getElementById('ct-status-pill');
+          if (pill) pill.textContent = `완료 ${doneCnt}/3 · 정확도 ${overallPct !== null ? overallPct + '%' : '--%'}`;
+          if (!isBlind && doneCnt === 3) recordSessionDone();
+        };
+
+        blocks.forEach((b, idx) => {
+          const inp = document.getElementById(`ct-input-${idx}`);
+          const tgt = document.getElementById(`ct-target-${idx}`);
+          const bdg = document.getElementById(`ct-badge-${idx}`);
+          if (!inp || !tgt || !bdg) return;
+          let composing = false;
+
+          const refresh = () => {
+            const val = inp.value;
+            if (!isBlind) {
+              tgt.innerHTML = renderTypingDiffHtml(b.text, val, composing);
+              const st = calcTypingAccuracy(b.text, val, composing);
+              const wasDone = completedFlags[idx];
+              completedFlags[idx] = st.finished;
+              if (st.finished) {
+                bdg.textContent = `✓ 완료 (${st.pct}%)`;
+                bdg.className = 'text-[11px] font-mono font-bold text-emerald-700';
+                inp.classList.add('border-emerald-400', 'bg-emerald-50/40');
+                if (!wasDone && idx < 2) {
+                  const nextInp = document.getElementById(`ct-input-${idx + 1}`);
+                  if (nextInp) nextInp.focus();
+                }
+              } else {
+                bdg.textContent = `${val.length} / ${b.text.length}자${st.compared ? ` · ${st.pct}%` : ''}`;
+                bdg.className = 'text-[11px] font-mono text-zinc-500';
+                inp.classList.remove('border-emerald-400', 'bg-emerald-50/40');
+              }
+            } else {
+              bdg.textContent = `${val.length}자 입력`;
+              completedFlags[idx] = val.trim().length >= 8;
+            }
+            updateSummary();
+          };
+
+          inp.addEventListener('compositionstart', () => { composing = true; });
+          inp.addEventListener('compositionend', () => { composing = false; refresh(); });
+          inp.addEventListener('input', refresh);
+          inp.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.shiftKey && !composing) {
+              e.preventDefault();
+              if (idx < 2) {
+                const nextInp = document.getElementById(`ct-input-${idx + 1}`);
+                if (nextInp) nextInp.focus();
+              }
+            }
+          });
+        });
+
+        document.getElementById('btn-ct-copy').addEventListener('click', () => {
+          conceptState.typeSubMode = 'copy';
+          renderConcepts();
+          const f = document.getElementById('ct-input-0'); if (f) f.focus();
+        });
+        document.getElementById('btn-ct-blind').addEventListener('click', () => {
+          conceptState.typeSubMode = 'blind';
+          renderConcepts();
+          const f = document.getElementById('ct-input-0'); if (f) f.focus();
+        });
+        document.getElementById('btn-ct-reset').addEventListener('click', () => {
+          renderConcepts();
+          const f = document.getElementById('ct-input-0'); if (f) f.focus();
+        });
+        detailEl.querySelectorAll('.btn-ct-peek').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = btn.dataset.peek;
+            const tgt = document.getElementById(`ct-target-${idx}`);
+            if (!tgt) return;
+            const hidden = tgt.classList.contains('blur-sm');
+            tgt.classList.toggle('blur-sm', !hidden);
+            tgt.classList.toggle('opacity-40', !hidden);
+            btn.textContent = hidden ? '다시 가리기' : '힌트 보기';
+          });
+        });
+        const blindCheckBtn = document.getElementById('btn-ct-blind-check');
+        if (blindCheckBtn) {
+          blindCheckBtn.addEventListener('click', () => {
+            blocks.forEach((b, idx) => {
+              const tgt = document.getElementById(`ct-target-${idx}`);
+              const inp = document.getElementById(`ct-input-${idx}`);
+              if (tgt) {
+                tgt.classList.remove('blur-sm', 'opacity-40');
+                tgt.innerHTML = renderTypingDiffHtml(b.text, inp ? inp.value : '', false);
+              }
+            });
+            recordSessionDone();
+            if (typeof showToast === 'function') showToast('원문과 비교하고 필사 1회를 기록했습니다.');
+          });
+        }
+        const tryBlindBtn = document.getElementById('btn-ct-try-blind');
+        if (tryBlindBtn) {
+          tryBlindBtn.addEventListener('click', () => {
+            conceptState.typeSubMode = 'blind';
+            renderConcepts();
+            const f = document.getElementById('ct-input-0'); if (f) f.focus();
+          });
+        }
+        const doneNextBtn = document.getElementById('btn-ct-done-next');
+        if (doneNextBtn) {
+          doneNextBtn.addEventListener('click', () => {
+            conceptState.doneMap[cur.key] = true;
+            saveConceptProgress();
+            if (nextItem) conceptState.selectedKey = nextItem.key;
+            conceptState.typeSubMode = 'copy';
+            renderConcepts();
+            const f = document.getElementById('ct-input-0'); if (f) f.focus();
+          });
+        }
+      }
     }
 
     document.getElementById('concept-cat-filter').addEventListener('change', e => { conceptState.category = e.target.value; renderConcepts(); });
@@ -5484,7 +5780,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     renderWriteRules();
     updateDrawToolButtons();
     loadDiagramState();
-    switchTab('bank');
+    switchTab('notes');
     checkPinOnStart();
 
 
