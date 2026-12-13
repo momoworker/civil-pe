@@ -543,7 +543,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       background-color: #f8fafc !important;
       background-image: linear-gradient(to bottom, rgba(100, 116, 139, 0.28) 1px, transparent 1px) !important;
     }
-    html[data-theme="dark"] svg[viewBox]:not(.lucide) {
+    /* Only apply light paper backing to technical drawing SVGs, NEVER UI icons */
+    html[data-theme="dark"] #draw-ref-layer svg[viewBox],
+    html[data-theme="dark"] #occ-stage svg[viewBox] {
       background-color: #f8fafc;
       border-radius: 10px;
     }
@@ -997,6 +999,41 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         overflow-x: auto;
         max-width: 100%;
       }
+    }
+
+    /* === v2.22: Complete Dark Mode Hover & Soft-Tint Coverage === */
+    html[data-theme="dark"] .hover\:bg-zinc-50\/70:hover,
+    html[data-theme="dark"] .hover\:bg-white:hover {
+      background-color: #1f2636 !important;
+    }
+    html[data-theme="dark"] .bg-blue-50\/30,
+    html[data-theme="dark"] .bg-indigo-50\/60 {
+      background-color: rgba(37, 99, 235, 0.14) !important;
+    }
+    html[data-theme="dark"] .hover\:bg-blue-50\/40:hover,
+    html[data-theme="dark"] .hover\:bg-blue-50\/50:hover,
+    html[data-theme="dark"] .hover\:bg-blue-100\/60:hover,
+    html[data-theme="dark"] .hover\:bg-blue-100\/70:hover {
+      background-color: rgba(37, 99, 235, 0.24) !important;
+    }
+    html[data-theme="dark"] .bg-blue-200 {
+      background-color: rgba(59, 130, 246, 0.32) !important;
+    }
+    html[data-theme="dark"] .bg-emerald-50\/20 {
+      background-color: rgba(16, 185, 129, 0.12) !important;
+    }
+    html[data-theme="dark"] .bg-amber-50\/80 {
+      background-color: rgba(245, 158, 11, 0.15) !important;
+    }
+    html[data-theme="dark"] .hover\:bg-amber-100\/70:hover,
+    html[data-theme="dark"] .bg-amber-200 {
+      background-color: rgba(245, 158, 11, 0.25) !important;
+    }
+    html[data-theme="dark"] .bg-rose-50\/50,
+    html[data-theme="dark"] .bg-rose-50\/60,
+    html[data-theme="dark"] .bg-rose-100,
+    html[data-theme="dark"] .hover\:bg-rose-100\/60:hover {
+      background-color: rgba(244, 63, 94, 0.18) !important;
     }
   </style>
   <script>
@@ -2697,6 +2734,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         </button>
       </div>
       <div class="space-y-2 text-xs text-zinc-700 leading-relaxed">
+        <p><strong class="text-zinc-900">v2.22 (2026-12-14)</strong> — 나이트모드 인라인 SVG 아이콘 흰 배경 겹침 제거, 기출 행 호버(`hover:bg-zinc-50/70`) 및 잔존 연한 배경 클래스 전수 수정</p>
         <p><strong class="text-zinc-900">v2.21 (2026-12-13)</strong> — 숫자·진행바 라벨 명확화, 다크모드 WCAG AA 대비 개선, 내부 문구 정리, 자료실 페이지네이션·1줄 필터, 개념 상세 단일 스크롤 및 모바일 스택 전환</p>
         <p><strong class="text-zinc-900">v2.20</strong> — 글래스 헤더·히어로 대시보드·입체 카드 디자인 개편</p>
         <p><strong class="text-zinc-900">v2.19</strong> — 전체 UI 이모지 인라인 SVG 교체</p>
@@ -3270,7 +3308,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
     const STORAGE_KEY = 'civil_pe_study_studio_v6_40notes';
     const PIN_KEY = 'civil_pe_studio_pin_v1';
-    const DATA_VERSION = '2026-12-13-v2.21';
+    const DATA_VERSION = '2026-12-14-v2.22';
     const UI_SVG = {
       moon: '<svg class="ui-svg w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
       sun: '<svg class="ui-svg w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
@@ -5757,7 +5795,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       const payload = buildFullBackupPayload();
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = 'civil_pe_backup_v2.21.json'; a.click(); URL.revokeObjectURL(url);
+      const a = document.createElement('a'); a.href = url; a.download = 'civil_pe_backup_v2.22.json'; a.click(); URL.revokeObjectURL(url);
       showToast('JSON 백업을 내려받았습니다.');
     });
 
@@ -5828,7 +5866,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const url = gistId ? `https://api.github.com/gists/${encodeURIComponent(gistId)}` : 'https://api.github.com/gists';
         const method = gistId ? 'PATCH' : 'POST';
         const body = {
-          description: '토목시공기술사 학습 스튜디오 v2.21 백업',
+          description: '토목시공기술사 학습 스튜디오 v2.22 백업',
           public: false,
           files: { 'civil_pe_studio_backup.json': { content: JSON.stringify(payload, null, 2) } }
         };
