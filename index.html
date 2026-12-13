@@ -584,6 +584,268 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       vertical-align: -0.18em;
       flex-shrink: 0;
     }
+
+    /* =====================================================================
+       v2.20: Commercial SaaS / Pro EdTech Design System (Day & Night)
+       ===================================================================== */
+    :root {
+      --brand-primary: #2563eb;
+      --brand-indigo: #4f46e5;
+      --brand-cyan: #0ea5e9;
+      --brand-gradient: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      --brand-gradient-hover: linear-gradient(135deg, #1d4ed8 0%, #4338ca 100%);
+      --surface-page: #f6f8fc;
+      --surface-card: #ffffff;
+      --surface-subtle: #f8fafc;
+      --border-hairline: rgba(15, 23, 42, 0.08);
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.07);
+      --shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.06), 0 14px 32px -12px rgba(37, 99, 235, 0.14);
+      --shadow-cta: 0 2px 8px -1px rgba(37, 99, 235, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    body {
+      background-color: var(--surface-page);
+      background-image:
+        radial-gradient(ellipse 85% 420px at 50% -120px, rgba(37, 99, 235, 0.085), transparent 72%),
+        radial-gradient(ellipse 50% 300px at 90% 10%, rgba(79, 70, 229, 0.045), transparent 70%);
+      background-attachment: fixed;
+      color: #0f172a;
+    }
+
+    /* Typography Polish */
+    h1, h2, h3 {
+      letter-spacing: -0.025em;
+    }
+    .font-mono, #header-timer-badge, #timer-display, #daily-goal-pct, #home-today-summary {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Frosted-Glass Commercial Header */
+    header {
+      background: rgba(255, 255, 255, 0.84) !important;
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.075) !important;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7), 0 6px 20px -12px rgba(15, 23, 42, 0.09) !important;
+    }
+    .brand-mark-badge {
+      background: var(--brand-gradient);
+      box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .brand-pro-pill {
+      font-size: 10px !important;
+      line-height: 1 !important;
+      letter-spacing: 0.06em;
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.11), rgba(79, 70, 229, 0.14));
+      color: #1d4ed8;
+      border: 1px solid rgba(37, 99, 235, 0.22);
+      font-weight: 800;
+    }
+
+    /* Desktop Pill Dock Nav */
+    #desktop-nav {
+      background: rgba(15, 23, 42, 0.045);
+      border: 1px solid rgba(15, 23, 42, 0.06);
+      padding: 4px;
+      border-radius: 14px;
+      gap: 2px !important;
+    }
+    #desktop-nav .nav-btn {
+      border-radius: 10px !important;
+      padding: 7px 13px !important;
+      font-weight: 600;
+      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+    #desktop-nav .nav-btn[aria-selected="true"] {
+      background: var(--brand-gradient) !important;
+      color: #ffffff !important;
+      box-shadow: 0 2px 10px -2px rgba(37, 99, 235, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+    }
+    #desktop-nav .nav-btn[aria-selected="false"]:hover {
+      background: rgba(255, 255, 255, 0.85) !important;
+      color: #0f172a !important;
+    }
+
+    /* Primary Gradient CTA Button */
+    #btn-open-add-modal {
+      background: var(--brand-gradient) !important;
+      box-shadow: var(--shadow-cta);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: transform 0.14s ease, box-shadow 0.18s ease, filter 0.18s ease !important;
+    }
+    #btn-open-add-modal:hover {
+      background: var(--brand-gradient-hover) !important;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.48);
+    }
+    #btn-open-add-modal:active {
+      transform: translateY(0);
+    }
+
+    /* Elevated Commercial Cards */
+    .card-surface {
+      background: var(--surface-card);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-card);
+      transition: border-color 0.18s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    /* Hero Executive Command Dashboard (#home-dashboard) */
+    #home-dashboard {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(145deg, #ffffff 0%, #f9fbff 55%, #f1f6ff 100%) !important;
+      border: 1px solid rgba(37, 99, 235, 0.14) !important;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03), 0 14px 36px -14px rgba(37, 99, 235, 0.14) !important;
+      border-radius: 20px !important;
+    }
+    #home-dashboard::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #2563eb 0%, #4f46e5 50%, #0ea5e9 100%);
+    }
+    #home-action-grid > button,
+    #home-action-grid > div {
+      border-radius: 14px !important;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease !important;
+    }
+    #home-action-grid > button:hover {
+      transform: translateY(-2px);
+      border-color: rgba(37, 99, 235, 0.38) !important;
+      box-shadow: 0 8px 20px -8px rgba(37, 99, 235, 0.18) !important;
+    }
+    #home-141-hot-card {
+      border-left: 3.5px solid #2563eb !important;
+      background: linear-gradient(90deg, rgba(37, 99, 235, 0.07) 0%, rgba(239, 246, 255, 0.5) 100%) !important;
+    }
+
+    /* Segmented Sub-Tab Controls */
+    #study-mode-switch,
+    #archive-submode-bar,
+    #view-notes .inline-flex.flex-wrap {
+      background: rgba(15, 23, 42, 0.055) !important;
+      border: 1px solid rgba(15, 23, 42, 0.06);
+      padding: 4px !important;
+      border-radius: 14px !important;
+    }
+    #study-mode-switch button,
+    #archive-submode-bar button,
+    #view-notes .mnote-btn {
+      border-radius: 10px !important;
+      transition: all 0.16s ease !important;
+    }
+
+    /* Crisp Form Inputs & Focus Rings */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):focus,
+    textarea:focus,
+    select:focus {
+      border-color: #2563eb !important;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+      outline: none !important;
+    }
+
+    /* Modal Backdrop Blur & Elevation */
+    .fixed.inset-0.bg-zinc-950\/40,
+    .fixed.inset-0.bg-black\/75 {
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    /* Mobile Floating Glass Bottom Dock */
+    #mobile-bottom-nav {
+      background: rgba(255, 255, 255, 0.88) !important;
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
+      padding-bottom: max(0.4rem, env(safe-area-inset-bottom)) !important;
+      box-shadow: 0 -8px 28px -10px rgba(15, 23, 42, 0.12) !important;
+    }
+    #mobile-bottom-nav .nav-btn-mobile[aria-selected="true"] {
+      background: var(--brand-gradient) !important;
+      color: #ffffff !important;
+      box-shadow: 0 2px 8px -2px rgba(37, 99, 235, 0.45) !important;
+    }
+
+    /* Commercial Footer */
+    footer.commercial-footer {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid rgba(15, 23, 42, 0.07);
+    }
+
+    /* Refined Thin Scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.28); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.46); }
+
+    /* === Night Mode Commercial SaaS Polish === */
+    html[data-theme="dark"] body {
+      background-color: #0b0e14 !important;
+      background-image:
+        radial-gradient(ellipse 85% 420px at 50% -120px, rgba(59, 130, 246, 0.15), transparent 72%),
+        radial-gradient(ellipse 50% 300px at 90% 10%, rgba(99, 102, 241, 0.08), transparent 70%) !important;
+    }
+    html[data-theme="dark"] header {
+      background: rgba(11, 14, 20, 0.82) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+      box-shadow: 0 8px 28px -12px rgba(0, 0, 0, 0.65) !important;
+    }
+    html[data-theme="dark"] .brand-pro-pill {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(99, 102, 241, 0.24));
+      color: #93c5fd;
+      border-color: rgba(96, 165, 250, 0.34);
+    }
+    html[data-theme="dark"] #desktop-nav {
+      background: rgba(255, 255, 255, 0.045);
+      border-color: rgba(255, 255, 255, 0.07);
+    }
+    html[data-theme="dark"] #desktop-nav .nav-btn[aria-selected="false"]:hover {
+      background: rgba(255, 255, 255, 0.08) !important;
+      color: #f8fafc !important;
+    }
+    html[data-theme="dark"] #home-dashboard {
+      background: linear-gradient(145deg, #141925 0%, #111622 55%, #162034 100%) !important;
+      border: 1px solid rgba(96, 165, 250, 0.2) !important;
+      box-shadow: 0 12px 36px -14px rgba(0, 0, 0, 0.6) !important;
+    }
+    html[data-theme="dark"] #home-141-hot-card {
+      border-left: 3.5px solid #3b82f6 !important;
+      background: linear-gradient(90deg, rgba(37, 99, 235, 0.2) 0%, rgba(30, 41, 59, 0.45) 100%) !important;
+    }
+    html[data-theme="dark"] #study-mode-switch,
+    html[data-theme="dark"] #archive-submode-bar,
+    html[data-theme="dark"] #view-notes .inline-flex.flex-wrap {
+      background: rgba(255, 255, 255, 0.045) !important;
+      border-color: rgba(255, 255, 255, 0.07) !important;
+    }
+    html[data-theme="dark"] #mobile-bottom-nav {
+      background: rgba(15, 19, 28, 0.9) !important;
+      border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    html[data-theme="dark"] footer.commercial-footer {
+      background: rgba(15, 19, 28, 0.78) !important;
+      border-top-color: rgba(255, 255, 255, 0.08) !important;
+    }
+    html[data-theme="dark"] .card-surface {
+      background: #141923 !important;
+      border-color: rgba(255, 255, 255, 0.08) !important;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.03) !important;
+    }
+
+    @media print {
+      body, html[data-theme="dark"] body {
+        background-image: none !important;
+        background-color: #ffffff !important;
+      }
+      #home-dashboard::before { display: none !important; }
+    }
   </style>
   <script>
     (function(){
@@ -617,11 +879,18 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
   <!-- Minimal Top Header (4 Clean Tabs) -->
   <header class="sticky top-0 z-30 bg-white border-b border-zinc-200 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
     <div class="max-w-6xl mx-auto px-3 sm:px-6 h-12 sm:h-[70px] flex items-center justify-between gap-2 sm:gap-4">
-      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
-        <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-zinc-900 text-white flex items-center justify-center shrink-0">
-          <i data-lucide="compass" class="w-4 h-4"></i>
+      <div class="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
+        <span class="brand-mark-badge w-7 h-7 sm:w-8 sm:h-8 rounded-xl text-white flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 20h18"/>
+            <path d="M5 20V9l7-5 7 5v11"/>
+            <path d="M9 20v-6a3 3 0 0 1 6 0v6"/>
+          </svg>
         </span>
-        <span class="text-[15px] sm:text-lg font-bold tracking-tight text-zinc-900 whitespace-nowrap">토목시공기술사</span>
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-[15px] sm:text-[17px] font-extrabold tracking-tight text-zinc-900 whitespace-nowrap">토목시공기술사</span>
+          <span class="brand-pro-pill hidden lg:inline-flex items-center">PRO</span>
+        </div>
       </div>
 
       <!-- Desktop 6-Tab Nav: 개념·노트 · 기출문제 · 암기·연습 · 자료실 · 마음가짐 · 내 현황 -->
@@ -2245,10 +2514,24 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     </section>
   </main>
 
-  <footer class="border-t border-zinc-200/80 bg-white/80 mt-8 no-print">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
-      <span>토목시공기술사 학습 스튜디오 <strong class="text-zinc-800 font-semibold">v2.19</strong></span>
-      <span>오프라인 단일 HTML · 로컬 저장 + GitHub Gist 클라우드 동기화</span>
+  <footer class="commercial-footer mt-10 no-print">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-zinc-500">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span class="brand-mark-badge w-6 h-6 rounded-lg text-white inline-flex items-center justify-center shrink-0">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 20h18"/>
+            <path d="M5 20V9l7-5 7 5v11"/>
+            <path d="M9 20v-6a3 3 0 0 1 6 0v6"/>
+          </svg>
+        </span>
+        <span class="font-bold text-zinc-800">토목시공기술사 학습 스튜디오</span>
+        <span class="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-mono font-bold text-[11px]">v2.20</span>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap text-zinc-500">
+        <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>오프라인 스탠드얼론 · GitHub Gist 동기화</span>
+        <span class="hidden sm:inline text-zinc-300">·</span>
+        <span>기출 2,418문항 · KCS/KDS 1,339건 · 법령 26종</span>
+      </div>
     </div>
   </footer>
 
@@ -2816,7 +3099,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
     const STORAGE_KEY = 'civil_pe_study_studio_v6_40notes';
     const PIN_KEY = 'civil_pe_studio_pin_v1';
-    const DATA_VERSION = '2026-12-13-v2.19';
+    const DATA_VERSION = '2026-12-13-v2.20';
     const UI_SVG = {
       moon: '<svg class="ui-svg w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
       sun: '<svg class="ui-svg w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
@@ -5279,7 +5562,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       const payload = buildFullBackupPayload();
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = 'civil_pe_backup_v2.19.json'; a.click(); URL.revokeObjectURL(url);
+      const a = document.createElement('a'); a.href = url; a.download = 'civil_pe_backup_v2.20.json'; a.click(); URL.revokeObjectURL(url);
       showToast('JSON 백업을 내려받았습니다.');
     });
 
@@ -5350,7 +5633,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const url = gistId ? `https://api.github.com/gists/${encodeURIComponent(gistId)}` : 'https://api.github.com/gists';
         const method = gistId ? 'PATCH' : 'POST';
         const body = {
-          description: '토목시공기술사 학습 스튜디오 v2.19 백업',
+          description: '토목시공기술사 학습 스튜디오 v2.20 백업',
           public: false,
           files: { 'civil_pe_studio_backup.json': { content: JSON.stringify(payload, null, 2) } }
         };
