@@ -846,6 +846,158 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       }
       #home-dashboard::before { display: none !important; }
     }
+
+    /* =====================================================================
+       v2.21: P0/P1/P2 Commercial Polish + WCAG AA + Mobile Stack & 44px
+       ===================================================================== */
+    /* P1-4: Typography 13px+ Floor & High-Contrast Meta Text */
+    body .text-\[10px\] { font-size: 0.8125rem !important; line-height: 1.45 !important; }
+    body .text-\[11px\] { font-size: 0.825rem !important; line-height: 1.5 !important; }
+    body .text-xs { font-size: 0.86rem !important; line-height: 1.55 !important; }
+    body .text-zinc-500 { color: #475569 !important; }
+    body .text-zinc-400 { color: #526075 !important; }
+
+    /* P0-2: Dark Mode WCAG AA Contrast (>= 4.5:1) & Zero Light Leftover Boxes */
+    html[data-theme="dark"] .text-zinc-500 { color: #a8b6cc !important; }
+    html[data-theme="dark"] .text-zinc-400 { color: #94a3b8 !important; }
+    html[data-theme="dark"] .text-zinc-600 { color: #cbd5e1 !important; }
+    html[data-theme="dark"] .bg-white\/80,
+    html[data-theme="dark"] .bg-white\/90,
+    html[data-theme="dark"] .bg-slate-50,
+    html[data-theme="dark"] .bg-gray-50,
+    html[data-theme="dark"] .bg-zinc-50\/40 {
+      background-color: #1a202d !important;
+    }
+    html[data-theme="dark"] .bg-blue-50\/40,
+    html[data-theme="dark"] .bg-sky-50,
+    html[data-theme="dark"] .bg-indigo-50 {
+      background-color: rgba(37, 99, 235, 0.16) !important;
+    }
+    html[data-theme="dark"] .bg-amber-50\/60,
+    html[data-theme="dark"] .bg-yellow-50 {
+      background-color: rgba(245, 158, 11, 0.15) !important;
+    }
+    html[data-theme="dark"] .bg-emerald-50\/50,
+    html[data-theme="dark"] .bg-teal-50 {
+      background-color: rgba(16, 185, 129, 0.15) !important;
+    }
+    html[data-theme="dark"] .bg-purple-50,
+    html[data-theme="dark"] .bg-violet-50 {
+      background-color: rgba(139, 92, 246, 0.16) !important;
+    }
+    /* Fix toggle label spacing & zero overlap */
+    #btn-theme-toggle {
+      gap: 0.35rem !important;
+      white-space: nowrap !important;
+      overflow: hidden;
+    }
+    #theme-toggle-label {
+      white-space: nowrap !important;
+      line-height: 1 !important;
+    }
+
+    /* P1-1: Archive Filter Chips — Fixed 1-Row Horizontal Scroll (No Wrapping) */
+    #archive-group-tabs,
+    #archive-submode-bar {
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      overflow-x: auto !important;
+      max-width: 100% !important;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    #archive-group-tabs::-webkit-scrollbar,
+    #archive-submode-bar::-webkit-scrollbar { display: none; }
+    #archive-group-tabs button,
+    #archive-submode-bar button {
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+    }
+
+    /* P1-4: Uniform Card Grid Rhythm */
+    #yt-list > div,
+    #home-action-grid > button {
+      height: 100%;
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* P1-3: Concepts Detail Single-Flow (Remove Nested Scroll on Mobile & Detail) */
+    #concept-detail {
+      max-height: none !important;
+      overflow-y: visible !important;
+    }
+    @media (max-width: 1023.98px) {
+      #concept-list {
+        max-height: none !important;
+        overflow-y: visible !important;
+      }
+      /* Mobile List -> Detail Stack Pattern */
+      #sub-note-concepts.mobile-detail-open #concept-list {
+        display: none !important;
+      }
+      #sub-note-concepts:not(.mobile-detail-open) #concept-detail {
+        display: none !important;
+      }
+    }
+
+    /* P2: Skeleton Shimmer & Unified Toast Variants */
+    @keyframes skeletonShimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skeleton-box {
+      background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+      background-size: 200% 100%;
+      animation: skeletonShimmer 1.4s ease-in-out infinite;
+      border-radius: 10px;
+    }
+    html[data-theme="dark"] .skeleton-box {
+      background: linear-gradient(90deg, #1e2536 25%, #2a3349 50%, #1e2536 75%);
+      background-size: 200% 100%;
+    }
+    #toast.toast-error {
+      background-color: #dc2626 !important;
+      color: #ffffff !important;
+    }
+    #toast.toast-success {
+      background-color: #059669 !important;
+      color: #ffffff !important;
+    }
+
+    /* Mobile Verification (360~390px): 44px Touch Targets & Zero Horizontal Overflow */
+    @media (max-width: 639.98px) {
+      .nav-btn-mobile {
+        min-height: 44px !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #btn-theme-toggle,
+      #btn-font-size,
+      #btn-global-search,
+      #btn-toggle-timer-bar,
+      #btn-open-add-modal {
+        min-height: 40px !important;
+        min-width: 40px !important;
+      }
+      .concept-row,
+      #study-mode-switch button,
+      #archive-submode-bar button,
+      #view-notes .mnote-btn {
+        min-height: 44px !important;
+      }
+      #view-bank table,
+      #view-progress table {
+        display: block;
+        overflow-x: auto;
+        max-width: 100%;
+      }
+    }
   </style>
   <script>
     (function(){
@@ -889,18 +1041,18 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         </span>
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="text-[15px] sm:text-[17px] font-extrabold tracking-tight text-zinc-900 whitespace-nowrap">토목시공기술사</span>
-          <span class="brand-pro-pill hidden lg:inline-flex items-center">PRO</span>
+          
         </div>
       </div>
 
       <!-- Desktop 6-Tab Nav: 개념·노트 · 기출문제 · 암기·연습 · 자료실 · 마음가짐 · 내 현황 -->
       <nav class="hidden sm:flex items-center gap-1 md:gap-2" id="desktop-nav" role="tablist" aria-label="주요 메뉴">
-        <button data-tab="notes" role="tab" aria-selected="true" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">개념·노트</button>
-        <button data-tab="bank" role="tab" aria-selected="false" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">기출문제</button>
-        <button data-tab="study" role="tab" aria-selected="false" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">암기·연습</button>
-        <button data-tab="archive" role="tab" aria-selected="false" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">자료실</button>
-        <button data-tab="mindset" role="tab" aria-selected="false" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">마음가짐</button>
-        <button data-tab="progress" role="tab" aria-selected="false" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">내 현황</button>
+        <button data-tab="notes" role="tab" aria-selected="true" title="기본개념(144) · 1교시 용어(130) · 내 서브노트 · 단원 목차" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">개념·노트</button>
+        <button data-tab="bank" role="tab" aria-selected="false" title="제63~140회 기출 2,418문항 검색·체크" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">기출문제</button>
+        <button data-tab="study" role="tab" aria-selected="false" title="카드·빈칸·객관식·도면·답안쓰기·면접대비 (6가지 훈련 모드)" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">암기·연습</button>
+        <button data-tab="archive" role="tab" aria-selected="false" title="공식 출처 · KCS/KDS · 법령 · 강의 · 용어사전 · 수기답안" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">자료실</button>
+        <button data-tab="mindset" role="tab" aria-selected="false" title="합격 다짐 · 수험 5대 원칙 · 주간 실전 리듬" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">합격 전략</button>
+        <button data-tab="progress" role="tab" aria-selected="false" title="시험 일정 · 합격률 · 회차별 진도 · 백업" class="nav-btn whitespace-nowrap px-3 py-2 rounded-xl text-sm md:text-[15px] transition-colors">내 현황</button>
       </nav>
 
       <div class="flex items-center gap-1 sm:gap-2 shrink-0">
@@ -918,8 +1070,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <i data-lucide="timer" class="w-4 h-4 text-zinc-500 hidden sm:block"></i>
           <span id="header-timer-badge" class="font-mono whitespace-nowrap">100:00</span>
         </button>
-        <button id="btn-open-add-modal" class="inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors shrink-0">
-          <i data-lucide="plus" class="w-4 h-4"></i><span class="hidden sm:inline">새 노트</span>
+        <button id="btn-open-add-modal" title="새 서브노트 추가" aria-label="새 서브노트 추가" class="inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors shrink-0">
+          <i data-lucide="plus" class="w-4 h-4"></i><span class="hidden xl:inline">새 노트</span>
         </button>
       </div>
     </div>
@@ -930,7 +1082,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       <button data-tab="bank" role="tab" aria-selected="false" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">기출문제</button>
       <button data-tab="study" role="tab" aria-selected="false" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">암기·연습</button>
       <button data-tab="archive" role="tab" aria-selected="false" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">자료실</button>
-      <button data-tab="mindset" role="tab" aria-selected="false" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">마음가짐</button>
+      <button data-tab="mindset" role="tab" aria-selected="false" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">합격 전략</button>
       <button data-tab="progress" role="tab" aria-selected="false" class="nav-btn-mobile py-1.5 rounded-xl text-xs font-semibold text-center">내 현황</button>
     </div>
 
@@ -974,7 +1126,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       <div id="srs-queue-study" class="hidden"></div>
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 no-print">
         <div>
-          <h1 class="text-2xl font-bold tracking-tight text-zinc-900">암기·연습</h1>
+          <h1 class="text-2xl font-bold tracking-tight text-zinc-900">암기·연습</h1><p class="text-xs text-zinc-500 mt-0.5">카드 암기 · 빈칸 · 객관식 · 도면 · 답안 쓰기 · 면접 대비 (6모드)</p>
         </div>
         <div class="inline-flex flex-wrap p-1 rounded-xl bg-zinc-200/80 self-start sm:self-auto" id="study-mode-switch">
           <button data-smode="cards" class="smode-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">카드 암기</button>
@@ -1029,8 +1181,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <select id="learn-scope-filter" aria-label="학습 범위 선택" class="px-3 py-1.5 rounded-xl bg-zinc-50 border border-zinc-200 text-xs sm:text-sm text-zinc-700 outline-none focus:border-zinc-400">
             <option value="unmastered">미암기 우선</option>
             <option value="all">전체 보기</option>
-            <option value="recent10" hidden disabled>최근 10회차 (131~140회)</option>
-            <option value="recent20" hidden disabled>최근 20회차 (121~140회)</option>
+            <option value="recent10" hidden disabled title="기출 인출 덱에서만 선택할 수 있습니다">최근 10회차 (131~140회 · 기출 전용)</option>
+            <option value="recent20" hidden disabled title="기출 인출 덱에서만 선택할 수 있습니다">최근 20회차 (121~140회 · 기출 전용)</option>
           </select>
           <label id="learn-unseen-wrap" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-50 border border-zinc-200 text-xs text-zinc-700 cursor-pointer">
             <input id="learn-unseen-only" type="checkbox" class="rounded border-zinc-300 text-zinc-900" />안 본 문항만
@@ -1042,8 +1194,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         </div>
         <div class="flex items-center gap-2.5 text-xs text-zinc-500">
           <button id="btn-toggle-layout-guide" class="hidden"></button>
-          <span id="learn-counter" class="font-mono font-semibold text-zinc-900">1 / 24</span>
-          <span id="learn-session-done" class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-semibold">오늘 학습 0개</span>
+          <span id="learn-counter" class="font-mono font-semibold text-zinc-900">현재 카드 1 / 24</span>
+          <span id="learn-mastered-badge" class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/70 text-emerald-700 font-semibold font-mono">누적 암기 0 / 0</span>
+          <span id="learn-session-done" class="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200/70 text-blue-700 font-semibold font-mono">오늘 카드 0 / 5</span>
         </div>
       </div>
 
@@ -1602,7 +1755,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       <div class="flex flex-col gap-3">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
           <div class="flex items-center gap-2.5 flex-wrap">
-            <h1 class="text-2xl font-bold tracking-tight text-zinc-900">자료실</h1>
+            <div class="flex items-baseline gap-2 flex-wrap"><h1 class="text-2xl font-bold tracking-tight text-zinc-900">자료실</h1><span class="text-xs text-zinc-500 font-medium">기준·법령·강의·용어·수기답안 통합</span></div>
             <div id="archive-group-tabs" class="inline-flex p-0.5 rounded-xl bg-zinc-200/80 text-xs">
               <button type="button" data-agroup="official" class="agroup-btn px-2.5 py-1 rounded-lg font-semibold transition-all">공식자료</button>
               <button type="button" data-agroup="study" class="agroup-btn px-2.5 py-1 rounded-lg font-semibold transition-all">학습자료</button>
@@ -2320,7 +2473,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     <!-- TAB: 마음가짐 (합격 다짐 · 수험 5대 원칙 · 주간 리듬 · 시험장 체크리스트) -->
     <section id="view-mindset" class="tab-view hidden space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <h1 class="text-2xl font-bold tracking-tight text-zinc-900">마음가짐</h1>
+        <div><h1 class="text-2xl font-bold tracking-tight text-zinc-900">합격 전략</h1><p class="text-xs text-zinc-500 mt-0.5">목표 회차 다짐 · 합격자 5대 수험 원칙 · 주간 실전 리듬</p></div>
       </div>
 
       <!-- 나의 합격 다짐 카드 -->
@@ -2419,7 +2572,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             <span class="text-[11px] text-zinc-500">칸을 누르면 해당 회차 기출로 이동</span>
           </div>
           <div id="progress-round-grid" class="grid grid-cols-6 sm:grid-cols-10 gap-1.5"></div>
-          <div class="flex items-center gap-3 text-[11px] text-zinc-500 pt-1">
+          <div id="progress-round-empty" class="hidden rounded-xl bg-zinc-50 border border-zinc-200/80 p-4 text-center space-y-2"><p class="text-xs text-zinc-600">아직 완료한 기출 회차 기록이 없습니다. 첫 문항을 체크하면 진도 히트맵이 채워집니다.</p><button type="button" onclick="switchTab('bank')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">기출문제 바로가기</button></div>
+          <div id="progress-round-legend" class="flex items-center gap-3 text-[11px] text-zinc-500 pt-1">
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-zinc-100 border border-zinc-200"></span>0%</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-200"></span>1~49%</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-400"></span>50~99%</span>
@@ -2481,7 +2635,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
           <div class="pt-4 border-t border-zinc-100 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-sm font-semibold text-zinc-900 inline-flex items-center gap-1.5"><svg class="ui-svg w-4 h-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span>클라우드 동기화 (GitHub Gist)</span></h2>
+              <h2 class="text-sm font-semibold text-zinc-900 inline-flex items-center gap-1.5"><svg class="ui-svg w-4 h-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span>클라우드 백업·동기화</span></h2>
               <span class="text-[11px] text-zinc-400">PC ↔ 아이폰</span>
             </div>
             <p class="text-[11px] text-zinc-500 leading-relaxed">GitHub Personal Access Token(<code class="px-1 py-0.5 rounded bg-zinc-100 text-zinc-700">gist</code> 권한)은 이 브라우저(localStorage)에만 저장되며 외부 서버로 전송되지 않습니다.</p>
@@ -2525,15 +2679,32 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           </svg>
         </span>
         <span class="font-bold text-zinc-800">토목시공기술사 학습 스튜디오</span>
-        <span class="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-mono font-bold text-[11px]">v2.20</span>
       </div>
-      <div class="flex items-center gap-2 flex-wrap text-zinc-500">
-        <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>오프라인 스탠드얼론 · GitHub Gist 동기화</span>
-        <span class="hidden sm:inline text-zinc-300">·</span>
-        <span>기출 2,418문항 · KCS/KDS 1,339건 · 법령 26종</span>
+      <div class="flex items-center gap-3 flex-wrap text-zinc-500">
+        <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>학습 기록은 이 기기에 자동 저장됩니다</span>
+        <button type="button" id="btn-open-changelog" class="text-zinc-500 hover:text-blue-600 underline underline-offset-2 font-medium transition-colors">변경 이력</button>
       </div>
     </div>
   </footer>
+
+  <!-- Collapsible Changelog Modal (Version history kept separate from public screen) -->
+  <div id="changelog-modal" class="hidden fixed inset-0 z-50 bg-zinc-950/40 flex items-center justify-center p-4 no-print" role="dialog" aria-modal="true" aria-label="변경 이력">
+    <div class="bg-white rounded-2xl border border-zinc-200 max-w-md w-full p-5 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between border-b border-zinc-100 pb-2.5">
+        <h2 class="text-sm font-bold text-zinc-900">도움말 및 변경 이력</h2>
+        <button type="button" id="btn-close-changelog" class="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-500" aria-label="닫기">
+          <svg class="ui-svg w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="space-y-2 text-xs text-zinc-700 leading-relaxed">
+        <p><strong class="text-zinc-900">v2.21 (2026-12-13)</strong> — 숫자·진행바 라벨 명확화, 다크모드 WCAG AA 대비 개선, 내부 문구 정리, 자료실 페이지네이션·1줄 필터, 개념 상세 단일 스크롤 및 모바일 스택 전환</p>
+        <p><strong class="text-zinc-900">v2.20</strong> — 글래스 헤더·히어로 대시보드·입체 카드 디자인 개편</p>
+        <p><strong class="text-zinc-900">v2.19</strong> — 전체 UI 이모지 인라인 SVG 교체</p>
+        <p><strong class="text-zinc-900">v2.18</strong> — 데이모드·나이트모드 전환 (Alt+D)</p>
+      </div>
+      <p class="text-xs text-zinc-500 pt-1 border-t border-zinc-100">모든 학습 진도와 노트는 이 기기에 자동 저장되며, 내 현황 탭에서 파일 백업 및 클라우드 동기화를 이용할 수 있습니다.</p>
+    </div>
+  </div>
 
   <!-- Add / Edit Note Modal -->
   <div id="note-modal" class="fixed inset-0 z-50 hidden bg-zinc-950/40 backdrop-blur-sm flex items-center justify-center p-4">
@@ -3099,7 +3270,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
     const STORAGE_KEY = 'civil_pe_study_studio_v6_40notes';
     const PIN_KEY = 'civil_pe_studio_pin_v1';
-    const DATA_VERSION = '2026-12-13-v2.20';
+    const DATA_VERSION = '2026-12-13-v2.21';
     const UI_SVG = {
       moon: '<svg class="ui-svg w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
       sun: '<svg class="ui-svg w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
@@ -3229,12 +3400,24 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     document.getElementById('btn-confirm-ok').addEventListener('click', () => closeConfirmModal(true));
     document.getElementById('btn-confirm-cancel').addEventListener('click', () => closeConfirmModal(false));
 
-    function showToast(msg) {
+    function formatUserError(err, fallback) {
+      if (!err) return fallback || '요청을 처리하는 중 문제가 발생했습니다.';
+      const raw = typeof err === 'string' ? err : (err.message || '');
+      if (/401|403|token|auth/i.test(raw)) return '인증 토큰이 올바르지 않거나 권한이 부족합니다. 설정을 확인해 주세요.';
+      if (/404|not found/i.test(raw)) return '저장된 클라우드 기록을 찾을 수 없습니다. ID를 확인해 주세요.';
+      if (/network|fetch|offline|failed to fetch/i.test(raw)) return '네트워크 연결을 확인한 뒤 다시 시도해 주세요.';
+      return fallback || '처리 중 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+    }
+
+    function showToast(msg, type) {
       const el = document.getElementById('toast');
+      if (!el) return;
       el.textContent = msg;
-      el.classList.remove('hidden');
+      el.classList.remove('hidden', 'toast-error', 'toast-success');
+      if (type === 'error') el.classList.add('toast-error');
+      else if (type === 'success') el.classList.add('toast-success');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), type === 'error' ? 3600 : 2400);
     }
 
     function escapeHtml(str) {
@@ -4726,6 +4909,18 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     function renderRoundGrid() {
       const el = document.getElementById('progress-round-grid');
       if (!el) return;
+      const totalChecked = Object.values(state.qProgress || {}).filter(v => v === 'done').length;
+      const emptyEl = document.getElementById('progress-round-empty');
+      const legendEl = document.getElementById('progress-round-legend');
+      if (emptyEl && legendEl) {
+        if (totalChecked === 0) {
+          emptyEl.classList.remove('hidden');
+          legendEl.classList.add('hidden');
+        } else {
+          emptyEl.classList.add('hidden');
+          legendEl.classList.remove('hidden');
+        }
+      }
       const rounds = [...new Set(BANK_DATA.map(q => q[0]))].sort((a, b) => b - a);
       el.innerHTML = rounds.map(rd => {
         const items = BANK_DATA.filter(q => q[0] === rd);
@@ -5562,7 +5757,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       const payload = buildFullBackupPayload();
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = 'civil_pe_backup_v2.20.json'; a.click(); URL.revokeObjectURL(url);
+      const a = document.createElement('a'); a.href = url; a.download = 'civil_pe_backup_v2.21.json'; a.click(); URL.revokeObjectURL(url);
       showToast('JSON 백업을 내려받았습니다.');
     });
 
@@ -5633,7 +5828,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const url = gistId ? `https://api.github.com/gists/${encodeURIComponent(gistId)}` : 'https://api.github.com/gists';
         const method = gistId ? 'PATCH' : 'POST';
         const body = {
-          description: '토목시공기술사 학습 스튜디오 v2.20 백업',
+          description: '토목시공기술사 학습 스튜디오 v2.21 백업',
           public: false,
           files: { 'civil_pe_studio_backup.json': { content: JSON.stringify(payload, null, 2) } }
         };
@@ -5653,7 +5848,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const ts = new Date().toLocaleString('ko-KR');
         saveGistConfig(token, newId, `${ts} (저장 완료)`);
         if (stEl) stEl.innerHTML = `${UI_SVG.check} 저장 완료 (${escapeHtml(ts)}) · Gist ID: ${escapeHtml(newId)}`;
-        showToast('GitHub Gist에 학습 기록을 저장했습니다.');
+        showToast('클라우드에 학습 기록을 저장했습니다.', 'success');
       } catch (err) {
         if (stEl) stEl.textContent = `저장 실패: ${err.message} (토큰 권한·네트워크 확인)`;
         showToast('클라우드 저장 실패: 토큰과 네트워크를 확인하세요.');
@@ -5683,9 +5878,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const ts = new Date().toLocaleString('ko-KR');
         saveGistConfig(token, gistId, `${ts} (불러오기 완료)`);
         if (stEl) stEl.innerHTML = `${UI_SVG.check} 불러오기 완료 (${escapeHtml(ts)}) · 노트 ${state.notes.length}개`;
-        showToast('GitHub Gist에서 학습 기록을 복원했습니다.');
+        showToast('클라우드에서 학습 기록을 복원했습니다.', 'success');
       } catch (err) {
-        if (stEl) stEl.textContent = `불러오기 실패: ${err.message}`;
+        const friendly = formatUserError(err, '클라우드 불러오기에 실패했습니다.'); if (stEl) stEl.textContent = friendly; showToast(friendly, 'error');
         showToast('클라우드 불러오기 실패: Token·Gist ID를 확인하세요.');
       }
     });
@@ -5816,17 +6011,38 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       syncLearnFilterControls();
       const list = getLearnDeck();
       const cardEl = document.getElementById('learn-card');
-      document.getElementById('learn-session-done').textContent = `오늘 학습 ${dailyState.cards}개`;
+      document.getElementById('learn-session-done').textContent = `오늘 카드 ${dailyState.cards} / 5`;
+      const mBadge = document.getElementById('learn-mastered-badge');
+      if (mBadge) {
+        if (learnState.deck === 'bank') {
+          const bTotal = BANK_DATA.length;
+          const bDone = BANK_DATA.filter(q => state.qProgress[getQuestionKey(q)] === 'done').length;
+          mBadge.textContent = `누적 암기 ${bDone.toLocaleString()} / ${bTotal.toLocaleString()}`;
+        } else {
+          const nTotal = state.notes.length;
+          const nDone = state.notes.filter(n => n.mastered).length;
+          mBadge.textContent = `누적 암기 ${nDone} / ${nTotal}`;
+        }
+      }
+      const scopeHintEl = document.getElementById('learn-scope-hint');
+      if (scopeHintEl) {
+        if (learnState.deck === 'notes') {
+          scopeHintEl.textContent = '회차 필터는 기출 인출 덱에서 활성화됩니다';
+          scopeHintEl.classList.remove('hidden');
+        } else {
+          scopeHintEl.classList.add('hidden');
+        }
+      }
 
       if (list.length === 0) {
-        document.getElementById('learn-counter').textContent = '0 / 0';
-        cardEl.innerHTML = `<div class="py-14 text-center text-sm text-zinc-500">선택한 조건에 학습할 카드가 없습니다. 필터를 변경해 보세요.</div>`;
+        document.getElementById('learn-counter').textContent = '현재 카드 0 / 0';
+        cardEl.innerHTML = `<div class="py-14 px-4 text-center space-y-3"><p class="text-sm text-zinc-500">선택한 조건에 학습할 카드가 없습니다.</p><div class="flex items-center justify-center gap-2"><button type="button" onclick="document.getElementById('learn-cat-filter').value='전체';document.getElementById('learn-scope-filter').value='all';document.getElementById('learn-cat-filter').dispatchEvent(new Event('change'));" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">전체 카드 보기</button><button type="button" onclick="document.getElementById('btn-open-add-modal')?.click()" class="px-3.5 py-2 rounded-xl border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-semibold">첫 노트 쓰기</button></div></div>`;
         return;
       }
 
       if (learnState.index >= list.length) learnState.index = 0;
       if (learnState.index < 0) learnState.index = list.length - 1;
-      document.getElementById('learn-counter').textContent = `${learnState.index + 1} / ${list.length.toLocaleString()}`;
+      document.getElementById('learn-counter').textContent = `현재 카드 ${learnState.index + 1} / ${list.length.toLocaleString()}`;
       const progLine = document.getElementById('learn-progress-line');
       if (progLine) progLine.style.width = `${Math.max(4, Math.round(((learnState.index + 1) / list.length) * 100))}%`;
       updateLearnSidePanel(list[learnState.index]);
@@ -7054,10 +7270,16 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       const pct = Math.round(ratio * 100);
       const bar = document.getElementById('daily-goal-bar');
       if (bar) bar.style.width = `${pct}%`;
+      const doneSum = Math.min(dailyState.cards, targets.cards)
+        + Math.min(dailyState.cloze, targets.cloze)
+        + Math.min(dailyState.draw, targets.draw)
+        + Math.min(dailyState.write, targets.write)
+        + Math.min(dailyState.mcq, targets.mcq);
+      const tgtSum = targets.cards + targets.cloze + targets.draw + targets.write + targets.mcq;
       const pctEl = document.getElementById('daily-goal-pct');
-      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (pctEl) pctEl.textContent = `${doneSum}/${tgtSum} (${pct}%)`;
       const doneEl = document.getElementById('learn-session-done');
-      if (doneEl) doneEl.textContent = `오늘 학습 ${dailyState.cards}개`;
+      if (doneEl) doneEl.textContent = `오늘 카드 ${dailyState.cards} / ${targets.cards}`;
     }
 
     // --- CUSTOM DIAGRAM UPLOAD & IMAGE OCCLUSION BOXES ---
@@ -7286,7 +7508,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       const cats = ['전체', ...new Set(YT_LECTURES.map(l => l[6]).filter(Boolean))];
       document.getElementById('yt-cat-filter').innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">${c === '전체' ? '전체 대분류' : escapeHtml(c)}</option>`).join('');
     }
-    function renderYtList() {
+    function renderYtList(keepLimit) {
+      if (!keepLimit) ytState.limit = 24;
+      const limit = ytState.limit || 24;
       const list = YT_LECTURES.filter(([vid, url, title, ch, dur, kind, cat, kws, sums, use, chapters]) => {
         if (ytState.category !== '전체' && cat !== ytState.category) return false;
         if (ytState.query) {
@@ -7296,13 +7520,17 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         }
         return true;
       });
-      document.getElementById('yt-count-badge').textContent = `${list.length}편 · 2026-12-10 기준`;
+      const shown = list.slice(0, limit);
+      document.getElementById('yt-count-badge').textContent = `표시 ${shown.length} / 전체 ${list.length}편`;
       const box = document.getElementById('yt-list');
       if (list.length === 0) {
-        box.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-zinc-200 p-10 text-center text-sm text-zinc-500">조건에 맞는 강의가 없습니다.</div>`;
+        box.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-zinc-200 p-10 text-center space-y-3"><p class="text-sm text-zinc-500">조건에 맞는 강의가 없습니다.</p><button type="button" onclick="ytState.category='전체';ytState.query='';const i=document.getElementById('yt-search');if(i)i.value='';const s=document.getElementById('yt-cat-filter');if(s)s.value='전체';renderYtList();" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">검색어 지우기 · 전체 보기</button></div>`;
         return;
       }
-      box.innerHTML = list.map((lec, idx) => {
+      const moreBtnHtml = list.length > shown.length
+        ? `<div class="col-span-full flex justify-center pt-2"><button type="button" id="btn-yt-load-more" class="px-5 py-2.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs sm:text-sm font-semibold shadow-sm transition-colors">강의 더 보기 (${shown.length} / ${list.length}편 · 남은 ${list.length - shown.length}편)</button></div>`
+        : '';
+      box.innerHTML = shown.map((lec, idx) => {
         const [vid, url, title, ch, dur, kind, cat, kws, sums, use, chapters] = lec;
         return `
           <div class="bg-white rounded-2xl border border-zinc-200/80 p-5 flex flex-col justify-between gap-3">
@@ -7323,7 +7551,9 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
             </div>
           </div>
         `;
-      }).join('');
+      }).join('') + moreBtnHtml;
+      const moreBtn = document.getElementById('btn-yt-load-more');
+      if (moreBtn) moreBtn.addEventListener('click', () => { ytState.limit = (ytState.limit || 24) + 24; renderYtList(true); });
       box.querySelectorAll('.btn-yt-to-note').forEach(btn => btn.addEventListener('click', () => {
         const lec = list[Number(btn.dataset.ytIdx)];
         if (!lec) return;
@@ -7687,8 +7917,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       if (!listEl || !detailEl) return;
 
       if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="p-8 text-center text-xs text-zinc-500">조건에 맞는 기본개념이 없습니다.</div>`;
-        detailEl.innerHTML = `<div class="py-16 text-center text-sm text-zinc-500">왼쪽에서 개념을 선택하세요.</div>`;
+        listEl.innerHTML = `<div class="p-8 text-center space-y-2.5"><p class="text-xs text-zinc-500">조건에 맞는 기본개념이 없습니다.</p><button type="button" onclick="conceptState.category='전체';conceptState.query='';conceptState.undoneOnly=false;const i=document.getElementById('concept-search');if(i)i.value='';const s=document.getElementById('concept-cat-filter');if(s)s.value='전체';const c=document.getElementById('concept-undone-only');if(c)c.checked=false;renderConcepts();" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">검색어 지우기 · 전체 보기</button></div>`;
+        detailEl.innerHTML = `<div class="py-16 text-center text-sm text-zinc-500">검색 조건을 초기화하면 개념 상세가 표시됩니다.</div>`;
         return;
       }
 
@@ -7706,7 +7936,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
               <span class="truncate">${escapeHtml(it.cat)}</span>
               <span class="flex items-center gap-1.5 shrink-0">
                 ${tCnt > 0 ? `<span class="text-blue-600 font-semibold">필사 ${tCnt}</span>` : ''}
-                ${done ? '<span class="text-emerald-600 font-semibold inline-flex items-center gap-0.5">이해 ${UI_SVG.check}</span>' : `<span class="font-mono">기출 ${it.count}</span>`}
+                ${done ? `<span class="text-emerald-600 font-semibold inline-flex items-center gap-0.5">이해 ${UI_SVG.check}</span>` : `<span class="font-mono">기출 ${it.count}</span>`}
               </span>
             </div>
             <p class="text-sm font-semibold text-zinc-900 leading-snug">${escapeHtml(it.subcat)}</p>
@@ -7717,6 +7947,11 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       listEl.querySelectorAll('.concept-row').forEach(btn => {
         btn.addEventListener('click', () => {
           conceptState.selectedKey = btn.dataset.ckey;
+          const wrap = document.getElementById('sub-note-concepts');
+          if (wrap && window.innerWidth < 1024) {
+            wrap.classList.add('mobile-detail-open');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
           renderConcepts();
         });
       });
@@ -7743,11 +7978,17 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         }
       }
 
-      // Related YouTube lectures
-      const ytMatched = YT_LECTURES.filter(l =>
-        l[6] === cur.cat && (l[2].includes(cur.subcat.split('·')[0]) || l[7].some(k => k.includes(cur.subcat.split('·')[0])))
-      ).slice(0, 3);
-      const ytList = ytMatched.length ? ytMatched : YT_LECTURES.filter(l => l[6] === cur.cat).slice(0, 2);
+      // Related YouTube lectures (strict domain keyword relevance — no unrelated fallback)
+      const _stopWords = new Set(['토목', '시공', '기술사', '공법', '관리', '공사', '일반', '개요', '종류', '대책', '특징', '기준', '기타']);
+      const _tokens = [
+        ...cur.subcat.split(/[·\s/(),]+/),
+        ...(Array.isArray(kcsHints) ? kcsHints.flatMap(h => String(h).split(/[·\s/(),]+/)) : [])
+      ].map(s => s.trim()).filter(s => s.length >= 2 && !_stopWords.has(s));
+      const ytMatched = YT_LECTURES.filter(l => {
+        const hay = `${l[2]} ${(l[7] || []).join(' ')} ${(l[8] || []).join(' ')}`;
+        return _tokens.some(tk => hay.includes(tk));
+      }).slice(0, 3);
+      const ytList = ytMatched;
 
       // Recent past questions in this subcategory
       const recentQs = BANK_DATA.filter(item => item[3] === cur.cat && item[4] === cur.subcat).slice(0, 5);
@@ -7818,6 +8059,14 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
       detailEl.innerHTML = `
         <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-zinc-100">
+            <button type="button" id="btn-concept-mobile-back" class="lg:hidden inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs font-semibold text-zinc-700">${UI_SVG.check ? '<svg class="ui-svg w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>' : ''} 목록으로</button>
+            <div class="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-600"></span>핵심 정의·기준</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>주의·빈출 포인트</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-600"></span>이해 완료</span>
+            </div>
+          </div>
           <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-zinc-100">
             <div>
               <p class="text-xs font-medium text-zinc-500">${escapeHtml(cur.cat)} · 누적 기출 ${cur.count}문항${typedCount > 0 ? ` · 필사 ${typedCount}회` : ''}</p>
@@ -7894,6 +8143,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         saveConceptProgress();
         renderConcepts();
       });
+      document.getElementById('btn-concept-mobile-back')?.addEventListener('click', () => { document.getElementById('sub-note-concepts')?.classList.remove('mobile-detail-open'); window.scrollTo({ top: 0, behavior: 'smooth' }); });
       document.getElementById('btn-concept-to-note').addEventListener('click', () => {
         openNoteModal(null);
         document.getElementById('form-category').value = cur.cat;
@@ -9865,7 +10115,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       statusBar.className = 'flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-100 text-xs';
       statusBar.innerHTML = `
         <div class="flex items-center gap-2 flex-wrap">
-          ${isSolvedSelf ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">스스로 맞힘 ${UI_SVG.check}</span>' : ''}
+          ${isSolvedSelf ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">스스로 맞힘 ${UI_SVG.check}</span>` : ''}
           ${isRevealed ? '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold">정답 확인(복습 예약됨)</span>' : ''}
           ${!isSolvedSelf && !isRevealed ? '<span class="text-zinc-500">직접 입력 후 채점하면 스스로 맞힘으로 기록됩니다.</span>' : ''}
         </div>
@@ -10633,6 +10883,17 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           applyTheme(cur === 'dark' ? 'light' : 'dark', false);
         }
       });
+    })();
+
+
+    // === v2.21: Changelog Modal & Collapsible Info Banners ===
+    (function initV221Polish() {
+      const openBtn = document.getElementById('btn-open-changelog');
+      const closeBtn = document.getElementById('btn-close-changelog');
+      const modal = document.getElementById('changelog-modal');
+      if (openBtn && modal) openBtn.addEventListener('click', () => modal.classList.remove('hidden'));
+      if (closeBtn && modal) closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
+      if (modal) modal.addEventListener('click', e => { if (e.target === modal) modal.classList.add('hidden'); });
     })();
 
     switchTab('notes');
