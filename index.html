@@ -1813,7 +1813,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
           <button data-nmode="std" class="nmode-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">출제기준</button>
           <button data-nmode="strategy" class="nmode-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">답안 전략</button>
           <button data-nmode="cafe" class="nmode-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">네이버 카페 (8)</button>
-          <button data-nmode="revisions" class="nmode-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">최근 개정 (8)</button>
+          <button data-nmode="revisions" class="nmode-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">최근 개정 (27)</button>
           <button data-nmode="tools" class="nmode-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all">계산·표준도·출처</button>
           </div>
         </div>
@@ -2429,7 +2429,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
               <h2 class="text-sm sm:text-base font-bold text-zinc-900">수기 답안 · 22줄 답안지 참고 목록</h2>
               <p class="text-xs text-zinc-500 mt-0.5">실전 손글씨 답안 배치(개요→메커니즘→대책→결론, 표·도식)와 따라쓰기 양식을 참고할 수 있는 공개 자료 및 유료 카탈로그입니다. 저작권 보호를 위해 원문은 복제하지 않고 링크와 요약만 제공합니다.</p>
             </div>
-            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 shrink-0">확인일 2026-12-12 · 링크 전용</span>
+            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 shrink-0">확인일 2026-12-14 · 링크 전용</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
             <div class="rounded-xl bg-emerald-50/70 border border-emerald-200/70 p-3 text-emerald-950">
@@ -2734,6 +2734,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         </button>
       </div>
       <div class="space-y-2 text-xs text-zinc-700 leading-relaxed">
+        <p><strong class="text-zinc-900">v2.24 (2026-12-14)</strong> — 자료실 4개 그룹(공식자료·학습자료·동향·사례·강의·카페) 선택 시 해당 그룹 하위 탭만 표시되도록 필터 버그 수정(우측 탭 잘림 해소), 수기답안 확인일(2026-12-14)·최근 개정 탭 건수(27건)·상단 개정 티커 정렬 보정.</p>
         <p><strong class="text-zinc-900">v2.23 (2026-12-14)</strong> — 드라이브 최신 수집 자료 8종 일괄 통합: 수기답안 41건(+28), 2026 건설신기술 NET 776건(+58), KCS·KDS 개정 피드 27건(+8·원문 확정), 안전·품질 점검주기표 45건(+12), 실전 면접 대비 45건(+12), 2026 건설안전 정책·동절기·품질시험 기준 요약표 추가.</p>
         <p><strong class="text-zinc-900">v2.22 (2026-12-14)</strong> — 나이트모드 인라인 SVG 아이콘 흰 배경 겹침 제거, 기출 행 호버(`hover:bg-zinc-50/70`) 및 잔존 연한 배경 클래스 전수 수정</p>
         <p><strong class="text-zinc-900">v2.21 (2026-12-13)</strong> — 숫자·진행바 라벨 명확화, 다크모드 WCAG AA 대비 개선, 내부 문구 정리, 자료실 페이지네이션·1줄 필터, 개념 상세 단일 스크롤 및 모바일 스택 전환</p>
@@ -3309,7 +3310,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
     const STORAGE_KEY = 'civil_pe_study_studio_v6_40notes';
     const PIN_KEY = 'civil_pe_studio_pin_v1';
-    const DATA_VERSION = '2026-12-14-v2.23';
+    const DATA_VERSION = '2026-12-14-v2.24';
     const UI_SVG = {
       moon: '<svg class="ui-svg w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
       sun: '<svg class="ui-svg w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
@@ -5796,7 +5797,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
       const payload = buildFullBackupPayload();
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = 'civil_pe_backup_v2.23.json'; a.click(); URL.revokeObjectURL(url);
+      const a = document.createElement('a'); a.href = url; a.download = 'civil_pe_backup_v2.24.json'; a.click(); URL.revokeObjectURL(url);
       showToast('JSON 백업을 내려받았습니다.');
     });
 
@@ -5867,7 +5868,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
         const url = gistId ? `https://api.github.com/gists/${encodeURIComponent(gistId)}` : 'https://api.github.com/gists';
         const method = gistId ? 'PATCH' : 'POST';
         const body = {
-          description: '토목시공기술사 학습 스튜디오 v2.23 백업',
+          description: '토목시공기술사 학습 스튜디오 v2.24 백업',
           public: false,
           files: { 'civil_pe_studio_backup.json': { content: JSON.stringify(payload, null, 2) } }
         };
@@ -10398,7 +10399,7 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
     function renderArchiveRevisionStrip() {
       const strip = document.getElementById('archive-revision-strip');
       if (!strip || typeof REVISION_FEED === 'undefined') return;
-      const top2 = [...REVISION_FEED].sort((a, b) => String(b.effectiveDate || '').localeCompare(String(a.effectiveDate || ''))).slice(0, 2);
+      const _revKey = r => (/^\d{4}-\d{2}-\d{2}$/.test(r.effectiveDate || '') ? r.effectiveDate : (r.checkedAt || '2026-01-01')); const top2 = [...REVISION_FEED].sort((a, b) => _revKey(b).localeCompare(_revKey(a))).slice(0, 2);
       strip.innerHTML = `
         <div class="flex flex-wrap items-center gap-2 min-w-0">
           <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white font-bold text-[11px] shrink-0">최근 개정</span>
@@ -10424,8 +10425,8 @@ lucide.createIcons({icons});\``);if(typeof document>"u")throw new Error("`create
 
     const _origSwitchNoteModeS3 = switchNoteMode;
     switchNoteMode = function(mode) {
-      applyArchiveGroupUI(getGroupForNoteMode(mode));
       _origSwitchNoteModeS3(mode);
+      applyArchiveGroupUI(getGroupForNoteMode(mode));
       renderArchiveRevisionStrip();
     };
     applyArchiveGroupUI(getGroupForNoteMode(noteMode));
