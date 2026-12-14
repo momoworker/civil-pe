@@ -1132,10 +1132,12 @@
     draw();
   }
 
-  // ---- Chapter 14: Progress, Heatmap & JSON Backup/Restore (+ Screenshot Vault) ----
+  // ---- Chapter 14: Progress, Heatmap, Google Drive PIN Sync & Backup ----
   function renderCh14() {
     const root = document.getElementById('ch-app');
     const Shots = window.CivilShots;
+    const Drive = window.CivilDriveSync;
+    const cfg = Drive ? Drive.loadCfg() : {};
     const bankProg = S().loadJSON(S().KEYS.BANK, {});
     const srs = S().loadJSON(S().KEYS.SRS, {});
     const essays = S().loadJSON(S().KEYS.ESSAYS, []);
@@ -1144,6 +1146,11 @@
     const doneBank = Object.values(bankProg).filter(x => x.status === 'done').length;
     const seenBank = Object.keys(bankProg).length;
     const ivDone = Object.values(iv).filter(Boolean).length;
+
+    const fmtDate = (iso) => {
+      if (!iso) return '기록 없음';
+      try { return new Date(iso).toLocaleString('ko-KR'); } catch (_) { return iso; }
+    };
 
     // 56-day heatmap
     const cells = [];
@@ -1168,35 +1175,178 @@
         <div style="display:flex;flex-wrap:wrap;gap:5px">${cells.join('')}</div>
       </div>
 
-      <div class="sb-card" style="margin-bottom:20px">
-        <h3 class="sb-h3" style="margin-top:0">학습 데이터 JSON 백업 · 복원</h3>
-        <p style="font-size:0.86rem;color:var(--muted);margin-top:0">이 기기에 저장된 학습 진도·노트·암기 기록을 파일로 내려받거나 다른 기기에서 복원할 수 있습니다.</p>
-        <div style="display:flex;flex-wrap:wrap;gap:10px">
-          <button type="button" id="bk-export" class="sb-btn sb-btn-primary">JSON 백업 파일 다운로드</button>
-          <label class="sb-btn" style="cursor:pointer">JSON 복원 파일 선택<input type="file" id="bk-import" accept=".json" style="display:none" /></label>
+      <section class="sb-card" id="sec-drive-sync" style="margin-bottom:20px;border-left:4px solid var(--accent)">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <h3 class="sb-h3" style="margin:0">구글 드라이브 PIN 백업 · 복원 (PC ↔ 모바일)</h3>
+          <span id="ds-badge" class="sb-badge ${cfg.url ? 'green' : 'accent'}">${cfg.url ? '연결 설정됨' : '설정 필요'}</span>
         </div>
-      </div>
+        <p style="font-size:0.86rem;color:var(--muted);margin:0 0 14px">
+          Apps Script 웹앱 URL과 본인만의 <strong>PIN 번호</strong>를 입력하면 내 구글 드라이브(<code>civil_pe_cloud_backup.json</code>)에 학습 진도·노트·암기 기록이 안전하게 동기화됩니다.
+        </p>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px">
+          <div>
+            <label style="display:block;font-size:0.78rem;font-weight:700;color:var(--text-2);margin-bottom:4px">Apps Script 웹앱 URL</label>
+            <input id="ds-url" class="sb-input" style="width:100%" value="${S().esc(cfg.url || '')}" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+            <div style="flex:1;min-width:160px;max-width:260px">
+              <label style="display:block;font-size:0.78rem;font-weight:700;color:var(--text-2);margin-bottom:4px">PIN 번호 (4~8자리)</label>
+              <input id="ds-pin" type="password" inputmode="numeric" maxlength="12" class="sb-input" style="width:100%" value="${S().esc(cfg.pin || '')}" placeholder="PIN 입력" autocomplete="off" />
+            </div>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;min-height:38px">
+              <input type="checkbox" id="ds-rem" ${cfg.rememberPin ? 'checked' : ''} /> 이 기기에 PIN 기억
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;min-height:38px">
+              <input type="checkbox" id="ds-auto" ${cfg.autoSync ? 'checked' : ''} /> 학습 시 자동 백업
+            </label>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+          <button type="button" id="ds-ping" class="sb-btn">연결 · PIN 테스트</button>
+          <button type="button" id="ds-save" class="sb-btn sb-btn-primary">구글 드라이브에 백업</button>
+          <button type="button" id="ds-load" class="sb-btn">구글 드라이브에서 복원</button>
+        </div>
+        <div id="ds-status" class="sb-callout" style="font-size:0.82rem">
+          마지막 드라이브 동기화: <strong>${S().esc(fmtDate(cfg.lastSyncAt))}</strong>
+        </div>
+      </section>
 
-      <div class="sb-card">
+      <div class="sb-card" style="margin-bottom:20px">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
           <h3 class="sb-h3" style="margin:0">수기답안·서브노트 스샷 보관함 백업 · 복원</h3>
           <span id="bk-shots-stat" class="sb-badge accent mono">확인 중...</span>
         </div>
-        <p style="font-size:0.86rem;color:var(--muted);margin-top:0">12장에 첨부한 스샷 이미지와 직접 추가한 카드를 한 파일로 묶어 다른 기기(PC↔모바일)로 옮길 수 있습니다.</p>
+        <p style="font-size:0.86rem;color:var(--muted);margin-top:0">12장에 첨부한 스샷 이미지와 사용자 카드를 구글 드라이브(PIN 보호) 또는 로컬 JSON 파일로 백업·복원할 수 있습니다.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button type="button" id="ds-shots-save" class="sb-btn sb-btn-primary">스샷 드라이브 백업</button>
+          <button type="button" id="ds-shots-load" class="sb-btn">스샷 드라이브 복원</button>
+          <button type="button" id="bk-shots-export" class="sb-btn">로컬 JSON 다운로드</button>
+          <label class="sb-btn" style="cursor:pointer">로컬 JSON 복원<input type="file" id="bk-shots-import" accept=".json" style="display:none" /></label>
+        </div>
+      </div>
+
+      <div class="sb-card">
+        <h3 class="sb-h3" style="margin-top:0">오프라인 로컬 JSON 파일 백업 · 복원</h3>
+        <p style="font-size:0.86rem;color:var(--muted);margin-top:0">드라이브 연결 없이도 학습 진도·노트·암기 기록을 파일로 내려받거나 복원할 수 있습니다.</p>
         <div style="display:flex;flex-wrap:wrap;gap:10px">
-          <button type="button" id="bk-shots-export" class="sb-btn sb-btn-primary">스샷 보관함 백업 다운로드</button>
-          <label class="sb-btn" style="cursor:pointer">스샷 보관함 복원 파일 선택<input type="file" id="bk-shots-import" accept=".json" style="display:none" /></label>
+          <button type="button" id="bk-export" class="sb-btn">JSON 백업 파일 다운로드</button>
+          <label class="sb-btn" style="cursor:pointer">JSON 복원 파일 선택<input type="file" id="bk-import" accept=".json" style="display:none" /></label>
         </div>
       </div>
     `;
 
+    const urlInput = root.querySelector('#ds-url');
+    const pinInput = root.querySelector('#ds-pin');
+    const remInput = root.querySelector('#ds-rem');
+    const autoInput = root.querySelector('#ds-auto');
+    const statusBox = root.querySelector('#ds-status');
+    const dsBadge = root.querySelector('#ds-badge');
+
+    function persistDriveInputs() {
+      if (!Drive) return { url: '', pin: '' };
+      const url = urlInput.value.trim();
+      const pin = pinInput.value.trim();
+      const rememberPin = remInput.checked;
+      const autoSync = autoInput.checked && rememberPin;
+      if (autoInput.checked && !rememberPin) {
+        remInput.checked = true;
+      }
+      Drive.saveCfg({ url, pin, rememberPin: remInput.checked, autoSync: autoInput.checked });
+      return { url, pin };
+    }
+
+    function setStatus(msg, isErr) {
+      statusBox.innerHTML = msg;
+      statusBox.style.borderColor = isErr ? 'var(--red)' : 'var(--border)';
+      statusBox.style.color = isErr ? 'var(--red-text)' : 'var(--text)';
+    }
+
+    [urlInput, pinInput, remInput, autoInput].forEach(el => el.addEventListener('change', persistDriveInputs));
+
+    root.querySelector('#ds-ping').addEventListener('click', async () => {
+      if (!Drive) return;
+      const { url, pin } = persistDriveInputs();
+      if (!pin) return setStatus('PIN 번호를 입력해 주세요.', true);
+      setStatus('구글 드라이브 연결 및 PIN 확인 중...', false);
+      try {
+        const res = await Drive.ping(url, pin);
+        dsBadge.textContent = '연결 완료';
+        dsBadge.className = 'sb-badge green';
+        setStatus(`연결 성공 · 폴더: <strong>${S().esc(res.folderName || '토목시공기술사_웹_백데이터')}</strong> · 학습 백업: <strong>${S().esc(fmtDate(res.studyUpdatedAt))}</strong> · 스샷 백업: <strong>${S().esc(fmtDate(res.shotsUpdatedAt))}</strong>`, false);
+        S().toast('구글 드라이브 PIN 인증에 성공했습니다.');
+      } catch (err) {
+        dsBadge.textContent = '인증 실패';
+        dsBadge.className = 'sb-badge red';
+        setStatus(S().esc(err.message), true);
+      }
+    });
+
+    root.querySelector('#ds-save').addEventListener('click', async () => {
+      if (!Drive) return;
+      const { url, pin } = persistDriveInputs();
+      if (!pin) return setStatus('PIN 번호를 입력해 주세요.', true);
+      setStatus('구글 드라이브에 백업 중...', false);
+      try {
+        const res = await Drive.backupStudy(url, pin, false);
+        dsBadge.textContent = '백업 완료';
+        dsBadge.className = 'sb-badge green';
+        setStatus(`구글 드라이브 백업 완료 (<strong>${S().esc(res.fileName)}</strong>, ${Number(res.bytes || 0).toLocaleString()}바이트) · 시각: <strong>${S().esc(fmtDate(res.updatedAt))}</strong>`, false);
+      } catch (err) {
+        setStatus(S().esc(err.message), true);
+      }
+    });
+
+    root.querySelector('#ds-load').addEventListener('click', async () => {
+      if (!Drive) return;
+      const { url, pin } = persistDriveInputs();
+      if (!pin) return setStatus('PIN 번호를 입력해 주세요.', true);
+      setStatus('구글 드라이브에서 복원 중...', false);
+      try {
+        const res = await Drive.restoreStudy(url, pin);
+        setStatus(`복원 완료 (${res.count}개 항목 · 백업 시각: ${S().esc(fmtDate(res.updatedAt))}). 새로고침합니다...`, false);
+        S().toast('구글 드라이브에서 학습 기록을 복원했습니다.');
+        setTimeout(() => location.reload(), 700);
+      } catch (err) {
+        setStatus(S().esc(err.message), true);
+      }
+    });
+
+    root.querySelector('#ds-shots-save').addEventListener('click', async () => {
+      if (!Drive) return;
+      const { url, pin } = persistDriveInputs();
+      if (!pin) return setStatus('스샷 드라이브 백업을 위해 PIN 번호를 입력해 주세요.', true);
+      setStatus('스샷 보관함을 구글 드라이브에 업로드 중...', false);
+      try {
+        const res = await Drive.backupShots(url, pin);
+        setStatus(`스샷 ${res.shots}장 드라이브 백업 완료 · 시각: <strong>${S().esc(fmtDate(res.updatedAt))}</strong>`, false);
+        S().toast(`스샷 ${res.shots}장을 구글 드라이브에 백업했습니다.`);
+      } catch (err) {
+        setStatus(S().esc(err.message), true);
+      }
+    });
+
+    root.querySelector('#ds-shots-load').addEventListener('click', async () => {
+      if (!Drive) return;
+      const { url, pin } = persistDriveInputs();
+      if (!pin) return setStatus('스샷 드라이브 복원을 위해 PIN 번호를 입력해 주세요.', true);
+      setStatus('구글 드라이브에서 스샷 보관함 불러오는 중...', false);
+      try {
+        const res = await Drive.restoreShots(url, pin);
+        setStatus(`스샷 ${res.shots}장, 사용자 카드 ${res.customCards}건 드라이브 복원 완료!`, false);
+        S().toast(`스샷 ${res.shots}장을 복원했습니다.`);
+        refreshShotStat();
+      } catch (err) {
+        setStatus(S().esc(err.message), true);
+      }
+    });
+
     root.querySelector('#bk-export').addEventListener('click', () => {
-      const payload = { version: 'v3.3', exportedAt: new Date().toISOString(), data: {} };
+      const payload = { version: 'v3.5', exportedAt: new Date().toISOString(), data: {} };
       Object.values(S().KEYS).forEach(k => { const v = localStorage.getItem(k); if (v) payload.data[k] = v; });
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_backup_v3.3.json';
+      a.download = 'civil_pe_backup_v3.5.json';
       a.click();
       S().toast('학습 기록 백업 파일을 다운로드했습니다.');
     });
@@ -1215,7 +1365,6 @@
       rd.readAsText(f);
     });
 
-    // Screenshot vault stats & backup/restore
     async function refreshShotStat() {
       const badge = root.querySelector('#bk-shots-stat');
       if (!Shots || !badge) return;
@@ -1239,7 +1388,7 @@
       const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_screenshots_v3.3.json';
+      a.download = 'civil_pe_screenshots_v3.5.json';
       a.click();
       S().toast(`스샷 ${bundle.shots.length}장을 백업했습니다.`);
     });

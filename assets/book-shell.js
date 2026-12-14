@@ -99,6 +99,7 @@
     const daily = loadJSON(KEYS.DAILY, {});
     daily[key] = (daily[key] || 0) + (count || 1);
     saveJSON(KEYS.DAILY, daily);
+    if (window.CivilDriveSync) window.CivilDriveSync.scheduleAutoBackup();
   }
 
   function toast(msg) {
@@ -398,7 +399,7 @@
     footer.innerHTML = `
       <div class="sb-footer-inner">
         <div><strong>토목시공기술사 학습 스튜디오</strong> · 시뮬레이터 수치는 교육·시험 연습용입니다.</div>
-        <div>학습 진도·노트·암기 기록은 이 기기에 자동 저장됩니다 · <a href="${resolveHref('chapters/14-progress-backup.html')}">백업·복원</a></div>
+        <div>학습 진도·노트·암기 기록은 구글 드라이브 PIN 동기화로 백업·복원할 수 있습니다 · <a href="${resolveHref('chapters/14-progress-backup.html#sec-drive-sync')}">구글 드라이브 백업·복원</a></div>
       </div>
     `;
     document.body.appendChild(footer);
