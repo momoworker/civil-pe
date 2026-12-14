@@ -1,18 +1,21 @@
 /**
- * CivilBook — 구글 드라이브 PIN 백업·복원 전용 Apps Script (civil-pe-sync.gs)
+ * CivilBook — 구글 드라이브 PIN 백업·복원 전용 Apps Script (civil-pe-sync.gs v1.1)
+ * MOMOFORT 동일 방식: Cloudflare Worker(/api/sync)가 GAS_SYNC_URL Secret으로 중계
  *
- * [설치 방법 — 1분 완료]
- * 1. Apps Script 프로젝트('MOMOFORT 자동배포')에서 [파일 +] → 스크립트 이름: civil-pe-sync
- * 2. 아래 코드 전체를 그대로 붙여넣고, SYNC_PIN 값을 본인만의 4~8자리 숫자로 변경 후 저장(Ctrl+S)
- * 3. 우측 상단 [배포] → [새 배포] → 유형: [웹 앱]
+ * [설치 방법]
+ * 1. Apps Script에서 새 프로젝트 생성(또는 기존 프로젝트에 추가) 후 아래 코드 전체 붙여넣기
+ * 2. 프로젝트 설정 → 스크립트 속성(Script Properties)에 SYNC_PIN 추가 (또는 아래 SYNC_PIN 수정)
+ * 3. [배포] → [새 배포] → 유형: [웹 앱]
  *    - 다음 사용자 권한으로 실행: 나(본인 계정)
  *    - 액세스 권한이 있는 사용자: 모든 사용자
- *    → [배포] 클릭 후 생성된 웹앱 URL(https://script.google.com/macros/s/.../exec) 복사
- * 4. 학습 홈페이지 [14장 · 백업·복원]의 '구글 드라이브 PIN 동기화' 칸에 URL과 PIN 입력 후 [연결 테스트]
+ *    → 생성된 웹앱 URL 복사
+ * 4. Cloudflare Workers(civil-pe) → Settings → Variables and Secrets → Secret 추가:
+ *    - GAS_SYNC_URL = 복사한 웹앱 URL
+ *    - (선택) SYNC_PIN = 동일한 PIN 번호
  */
 
 const CIVIL_SYNC_CFG = {
-  // ▼ 본인만 아는 4~8자리 PIN 번호로 꼭 변경하세요! (예: '4829' 또는 '202701')
+  // Script Properties에 'SYNC_PIN' 또는 'CIVIL_SYNC_PIN'을 설정하면 해당 값이 우선합니다.
   SYNC_PIN: '1410',
 
   // 백업 파일이 저장될 구글 드라이브 폴더 ID ('토목시공기술사_웹_백데이터')
@@ -23,13 +26,66 @@ const CIVIL_SYNC_CFG = {
   SHOTS_FILENAME: 'civil_pe_cloud_shots.json',
 };
 
-function doGet() {
-  return civilSyncJson_({
-    ok: true,
-    service: 'CivilBook Google Drive PIN Sync',
-    version: 'v1.0',
-    message: '정상 동작 중입니다. 학습 홈페이지 14장에서 URL과 PIN을 입력해 사용하세요.',
-  });
+function civilSyncExpectedPin_() {
+  const props = PropertiesService.getScriptProperties();
+  return String(
+    props.getProperty('SYNC_PIN') ||
+    props.getProperty('CIVIL_SYNC_PIN') ||
+    CIVIL_SYNC_CFG.SYNC_PIN
+  ).trim();
+}
+
+function doGet(e) {
+  const params = (e && e.parameter) ? e.parameter : {};
+  const inputPin = String(params.pin || '').trim();
+
+  // PIN 없이 브라우저로 직접 열어 상태만 확인할 때
+  if (!inputPin) {
+    return civilSyncJson_({
+      ok: true,
+      service: 'CivilBook Google Drive PIN Sync',
+      version: 'v1.1',
+      message: '정상 동작 중입니다. Cloudflare Worker Secrets(GAS_SYNC_URL)에 이 URL을 등록하세요.',
+    });
+  }
+
+  if (inputPin !== civilSyncExpectedPin_()) {
+    Utilities.sleep(600);
+    return civilSyncJson_({ ok: false, error: 'PIN 번호가 일치하지 않습니다.' });
+  }
+
+  try {
+    const folder = DriveApp.getFolderById(CIVIL_SYNC_CFG.FOLDER_ID);
+    const action = String(params.action || 'load');
+    const kind = String(params.kind || 'study');
+    const fileName = kind === 'shots' ? CIVIL_SYNC_CFG.SHOTS_FILENAME : CIVIL_SYNC_CFG.STUDY_FILENAME;
+
+    if (action === 'ping') {
+      const studyFile = civilSyncFindFile_(folder, CIVIL_SYNC_CFG.STUDY_FILENAME);
+      const shotsFile = civilSyncFindFile_(folder, CIVIL_SYNC_CFG.SHOTS_FILENAME);
+      return civilSyncJson_({
+        ok: true,
+        folderName: folder.getName(),
+        studyUpdatedAt: studyFile ? studyFile.getLastUpdated().toISOString() : null,
+        shotsUpdatedAt: shotsFile ? shotsFile.getLastUpdated().toISOString() : null,
+      });
+    }
+
+    const file = civilSyncFindFile_(folder, fileName);
+    if (!file) {
+      return civilSyncJson_({ ok: true, found: false, fileName: fileName, payload: null });
+    }
+    const content = file.getBlob().getDataAsString('UTF-8');
+    return civilSyncJson_({
+      ok: true,
+      found: true,
+      fileName: fileName,
+      updatedAt: file.getLastUpdated().toISOString(),
+      payload: JSON.parse(content),
+    });
+  } catch (err) {
+    return civilSyncJson_({ ok: false, error: '드라이브 읽기 오류: ' + err.message });
+  }
 }
 
 function doPost(e) {
@@ -42,17 +98,14 @@ function doPost(e) {
     const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     const req = JSON.parse(raw);
     const inputPin = String(req.pin || '').trim();
-    const expectedPin = String(
-      PropertiesService.getScriptProperties().getProperty('CIVIL_SYNC_PIN') || CIVIL_SYNC_CFG.SYNC_PIN
-    ).trim();
 
-    if (!inputPin || inputPin !== expectedPin) {
-      Utilities.sleep(600); // 무차별 대입 지연
+    if (!inputPin || inputPin !== civilSyncExpectedPin_()) {
+      Utilities.sleep(600);
       return civilSyncJson_({ ok: false, error: 'PIN 번호가 일치하지 않습니다.' });
     }
 
     const folder = DriveApp.getFolderById(CIVIL_SYNC_CFG.FOLDER_ID);
-    const action = String(req.action || 'ping');
+    const action = String(req.action || 'save');
     const kind = String(req.kind || 'study');
     const fileName = kind === 'shots' ? CIVIL_SYNC_CFG.SHOTS_FILENAME : CIVIL_SYNC_CFG.STUDY_FILENAME;
 
@@ -71,44 +124,48 @@ function doPost(e) {
       if (!req.payload) {
         return civilSyncJson_({ ok: false, error: '저장할 백업 데이터가 비어 있습니다.' });
       }
-      const content = JSON.stringify(req.payload);
+      const jsonText = JSON.stringify(req.payload);
       let file = civilSyncFindFile_(folder, fileName);
       if (file) {
-        file.setContent(content);
+        file.setContent(jsonText);
       } else {
-        file = folder.createFile(fileName, content, MimeType.PLAIN_TEXT);
+        file = folder.createFile(fileName, jsonText, MimeType.PLAIN_TEXT);
       }
       return civilSyncJson_({
         ok: true,
+        action: 'save',
+        kind: kind,
         fileName: fileName,
-        bytes: content.length,
         updatedAt: file.getLastUpdated().toISOString(),
+        bytes: Utilities.newBlob(jsonText).getBytes().length,
       });
     }
 
     if (action === 'load') {
       const file = civilSyncFindFile_(folder, fileName);
       if (!file) {
-        return civilSyncJson_({ ok: true, payload: null, updatedAt: null });
+        return civilSyncJson_({ ok: true, found: false, fileName: fileName, payload: null });
       }
-      const payload = JSON.parse(file.getBlob().getDataAsString('UTF-8'));
+      const content = file.getBlob().getDataAsString('UTF-8');
       return civilSyncJson_({
         ok: true,
-        payload: payload,
+        found: true,
+        fileName: fileName,
         updatedAt: file.getLastUpdated().toISOString(),
+        payload: JSON.parse(content),
       });
     }
 
-    return civilSyncJson_({ ok: false, error: '지원하지 않는 요청입니다: ' + action });
+    return civilSyncJson_({ ok: false, error: '지원하지 않는 요청(action)입니다.' });
   } catch (err) {
-    return civilSyncJson_({ ok: false, error: '서버 처리 오류: ' + String(err && err.message ? err.message : err) });
+    return civilSyncJson_({ ok: false, error: '드라이브 처리 오류: ' + err.message });
   } finally {
     lock.releaseLock();
   }
 }
 
-function civilSyncFindFile_(folder, fileName) {
-  const it = folder.getFilesByName(fileName);
+function civilSyncFindFile_(folder, name) {
+  const it = folder.getFilesByName(name);
   let latest = null;
   while (it.hasNext()) {
     const f = it.next();

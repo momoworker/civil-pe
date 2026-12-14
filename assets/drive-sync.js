@@ -1,19 +1,26 @@
 /* ==========================================================================
-   CivilBook v3.5 — Google Drive PIN Cloud Sync Client (drive-sync.js)
-   Talks to the user's private Google Apps Script Web App (civil-pe-sync.gs)
-   using text/plain POST (CORS simple request) with PIN verification.
+   CivilBook v3.6 — Google Drive PIN Cloud Sync Client (drive-sync.js)
+   MOMOFORT 동일 방식: Same-origin Cloudflare Worker 프록시(/api/sync) +
+   X-Sync-Pin 헤더 인증 (브라우저에 GAS URL 노출 없음 · 사내망/행망 우회)
    ========================================================================== */
 (function () {
   'use strict';
 
   const CFG_KEY = 'civil_pe_drive_sync_v1';
+  const SYNC_ENDPOINT = '/api/sync';
   let autoTimer = null;
 
   function loadCfg() {
     try {
-      return JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {};
+      const raw = JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {};
+      return {
+        pin: raw.pin || '',
+        rememberPin: !!raw.rememberPin,
+        autoSync: !!raw.autoSync,
+        lastSyncAt: raw.lastSyncAt || '',
+      };
     } catch (_) {
-      return {};
+      return { pin: '', rememberPin: false, autoSync: false, lastSyncAt: '' };
     }
   }
 
@@ -21,32 +28,59 @@
     const cur = loadCfg();
     const next = { ...cur, ...partial };
     if (!next.rememberPin) {
-      delete next.pin;
+      next.pin = '';
+      next.autoSync = false;
     }
     try { localStorage.setItem(CFG_KEY, JSON.stringify(next)); } catch (_) {}
     return next;
   }
 
-  async function callApi(url, body) {
-    const cleanUrl = String(url || '').trim();
-    if (!cleanUrl || !cleanUrl.startsWith('https://script.google.com/')) {
-      throw new Error('올바른 Google Apps Script 웹앱 URL(https://script.google.com/...)을 입력해 주세요.');
+  async function requestSync(method, pin, params, bodyObj) {
+    const cleanPin = String(pin || '').trim();
+    if (!cleanPin) {
+      throw new Error('PIN 번호를 입력해 주세요.');
     }
-    const res = await fetch(cleanUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(body),
-      redirect: 'follow',
-    });
+
+    let endpoint = SYNC_ENDPOINT;
+    if (method === 'GET' && params) {
+      const qs = new URLSearchParams(params).toString();
+      if (qs) endpoint += '?' + qs;
+    }
+
+    const opts = {
+      method,
+      headers: {
+        'X-Sync-Pin': cleanPin,
+        'Accept': 'application/json',
+      },
+      cache: 'no-store',
+    };
+
+    if (method === 'POST') {
+      opts.headers['Content-Type'] = 'application/json;charset=utf-8';
+      opts.body = JSON.stringify({ ...(bodyObj || {}), pin: cleanPin });
+    }
+
+    let res;
+    try {
+      res = await fetch(endpoint, opts);
+    } catch (_) {
+      throw new Error('동기화 서버(/api/sync)에 연결할 수 없습니다. 네트워크 상태를 확인해 주세요.');
+    }
+
     const text = await res.text();
-    let json;
+    let json = null;
     try {
       json = JSON.parse(text);
     } catch (_) {
-      throw new Error('웹앱 응답을 해석할 수 없습니다. Apps Script 배포 권한을 "모든 사용자"로 설정했는지 확인해 주세요.');
+      if (res.status === 404) {
+        throw new Error('Cloudflare Worker에 /api/sync 프록시(worker.js)가 아직 연결되지 않았습니다.');
+      }
+      throw new Error(`동기화 서버 응답을 해석할 수 없습니다 (HTTP ${res.status}).`);
     }
-    if (!json.ok) {
-      throw new Error(json.error || '구글 드라이브 동기화 요청이 거부되었습니다.');
+
+    if (!res.ok || !json.ok) {
+      throw new Error((json && json.error) || `구글 드라이브 동기화 실패 (HTTP ${res.status})`);
     }
     return json;
   }
@@ -61,7 +95,7 @@
       });
     }
     return {
-      version: 'v3.5',
+      version: 'v3.6',
       exportedAt: new Date().toISOString(),
       data,
     };
@@ -79,85 +113,72 @@
     return count;
   }
 
-  async function ping(url, pin) {
-    return callApi(url, { action: 'ping', pin: String(pin || '').trim() });
+  async function ping(pin) {
+    return requestSync('GET', pin, { action: 'ping' });
   }
 
-  async function backupStudy(url, pin, silent) {
+  async function backupStudy(pin, silent) {
     const payload = collectStudyPayload();
-    const res = await callApi(url, {
+    const res = await requestSync('POST', pin, null, {
       action: 'save',
       kind: 'study',
-      pin: String(pin || '').trim(),
       payload,
     });
     saveCfg({ lastSyncAt: res.updatedAt || new Date().toISOString() });
-    if (!silent && window.CivilShell) {
+    if (!silent && window.CivilShell && window.CivilShell.toast) {
       window.CivilShell.toast('구글 드라이브에 학습 기록을 백업했습니다.');
     }
     return res;
   }
 
-  async function restoreStudy(url, pin) {
-    const res = await callApi(url, {
-      action: 'load',
-      kind: 'study',
-      pin: String(pin || '').trim(),
-    });
-    if (!res.payload) {
-      throw new Error('구글 드라이브에 아직 저장된 학습 백업 파일이 없습니다.');
+  async function restoreStudy(pin) {
+    const res = await requestSync('GET', pin, { action: 'load', kind: 'study' });
+    if (!res.found || !res.payload) {
+      throw new Error('구글 드라이브에 저장된 학습 백업이 아직 없습니다.');
     }
     const count = applyStudyPayload(res.payload);
     saveCfg({ lastSyncAt: res.updatedAt || new Date().toISOString() });
     return { count, updatedAt: res.updatedAt };
   }
 
-  async function backupShots(url, pin) {
-    if (!window.CivilShots) throw new Error('스샷 저장소 모듈이 로드되지 않았습니다.');
-    const bundle = await window.CivilShots.exportAll();
+  async function backupShots(pin) {
+    const Shots = window.CivilShots;
+    if (!Shots) throw new Error('스샷 보관함 모듈을 불러올 수 없습니다.');
+    const bundle = await Shots.exportAll();
     if (!bundle.shots.length && !bundle.customCards.length) {
       throw new Error('백업할 스샷이 아직 없습니다.');
     }
-    const rawSize = JSON.stringify(bundle).length;
-    if (rawSize > 25 * 1024 * 1024) {
-      throw new Error('스샷 용량이 25MB를 초과합니다. 14장 하단의 로컬 JSON 파일 백업을 이용해 주세요.');
-    }
-    const res = await callApi(url, {
+    const res = await requestSync('POST', pin, null, {
       action: 'save',
       kind: 'shots',
-      pin: String(pin || '').trim(),
       payload: bundle,
     });
-    saveCfg({ lastShotsSyncAt: res.updatedAt || new Date().toISOString() });
-    return { shots: bundle.shots.length, updatedAt: res.updatedAt };
+    return { ...res, shots: bundle.shots.length, customCards: bundle.customCards.length };
   }
 
-  async function restoreShots(url, pin) {
-    if (!window.CivilShots) throw new Error('스샷 저장소 모듈이 로드되지 않았습니다.');
-    const res = await callApi(url, {
-      action: 'load',
-      kind: 'shots',
-      pin: String(pin || '').trim(),
-    });
-    if (!res.payload) {
-      throw new Error('구글 드라이브에 아직 저장된 스샷 백업 파일이 없습니다.');
+  async function restoreShots(pin) {
+    const Shots = window.CivilShots;
+    if (!Shots) throw new Error('스샷 보관함 모듈을 불러올 수 없습니다.');
+    const res = await requestSync('GET', pin, { action: 'load', kind: 'shots' });
+    if (!res.found || !res.payload) {
+      throw new Error('구글 드라이브에 저장된 스샷 백업이 아직 없습니다.');
     }
-    const imported = await window.CivilShots.importAll(res.payload);
-    saveCfg({ lastShotsSyncAt: res.updatedAt || new Date().toISOString() });
+    const imported = await Shots.importAll(res.payload);
     return { ...imported, updatedAt: res.updatedAt };
   }
 
   function scheduleAutoBackup() {
     const cfg = loadCfg();
-    if (!cfg.autoSync || !cfg.url || !cfg.pin) return;
+    if (!cfg.autoSync || !cfg.pin) return;
     clearTimeout(autoTimer);
     autoTimer = setTimeout(() => {
-      backupStudy(cfg.url, cfg.pin, true).catch(() => {});
-    }, 3500);
+      backupStudy(cfg.pin, true).catch(() => {});
+    }, 2500);
   }
 
   window.CivilDriveSync = {
     CFG_KEY,
+    SYNC_ENDPOINT,
     loadCfg,
     saveCfg,
     ping,

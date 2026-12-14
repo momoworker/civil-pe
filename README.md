@@ -1,8 +1,19 @@
-# 토목시공기술사 학습 스튜디오 — CivilBook v3.5
+# CivilBook v3.6 (2026-12-14) — MOMOFORT 동일 방식 구글 드라이브 PIN 동기화 (/api/sync)
 
-## v3.5 업데이트 내역 (2026-12-14)
-- **구글 드라이브 PIN 백업·복원 (`assets/drive-sync.js` + `apps-script/civil-pe-sync.gs`)**:
-  - 14장에 **구글 드라이브 PIN 동기화** 패널 추가: Apps Script 웹앱 URL과 본인만의 4~8자리 PIN 번호로 학습 진도·노트·암기 기록(`civil_pe_cloud_backup.json`) 및 12장 스샷 보관함(`civil_pe_cloud_shots.json`)을 내 구글 드라이브에 직접 백업·복원할 수 있습니다.
-  - **학습 시 자동 백업** 옵션 지원(전 챕터 연동, 3.5초 디바운스 자동 동기화).
-  - 푸터 안내 문구를 구글 드라이브 PIN 동기화 바로가기로 갱신했습니다.
-  - Apps Script 서버 측 PIN 검증 + `LockService` 동시성 보호 + 무차별 대입 지연(600ms) 적용.
+## 주요 변경 사항 (v3.5 → v3.6)
+1. **MOMOFORT 동일 `/api/sync` 프록시 아키텍처 전환**
+   - 브라우저 UI에서 Apps Script 웹앱 URL 입력 칸을 완전히 제거했습니다.
+   - 이제 학습 홈페이지 14장에서 **PIN 번호만 입력**하면 동일 출처 `/api/sync` (`X-Sync-Pin` 헤더)를 통해 Cloudflare Worker가 `env.GAS_SYNC_URL`(Worker Secret)로 안전하게 중계합니다.
+   - 사내망·행망에서 `script.google.com`이 차단되어도 Cloudflare Worker 경유(**행망 우회**)로 정상 동작합니다.
+2. **Cloudflare Worker (`cloudflare/worker.js`) 포함**
+   - `GET /api/sync` (`action=ping|load`, `kind=study|shots`) 및 `POST /api/sync` (`action=save`, `kind=study|shots`) 지원.
+   - URL 쿼리 `?pin=` 전달 차단(400), `X-Sync-Pin` 헤더 전용 인증, 선택적 엣지 `SYNC_PIN` 상수시간(`timingSafeEq`) 검증 지원.
+   - 정적 자산 서빙(`env.ASSETS.fetch`) 및 내부 소스 파일(`.gs`, `.md`, `worker.js` 등) 노출 차단.
+3. **Google Apps Script (`apps-script/civil-pe-sync.gs` v1.1) 업그레이드**
+   - `doGet` (`ping` / `load`) 및 `doPost` (`save` / `load` / `ping`) 모두 지원.
+   - Script Properties의 `SYNC_PIN` 우선 참조 + `LockService` 동시 쓰기 보호.
+
+## 설치 요약 (1회 설정)
+1. `apps-script/civil-pe-sync.gs`를 Apps Script에 붙여넣고 웹앱(실행: 나, 액세스: 모든 사용자)으로 배포해 URL 복사.
+2. Cloudflare Workers(`civil-pe`)에 `cloudflare/worker.js` 반영 후 **Settings → Variables and Secrets**에 `GAS_SYNC_URL`(Secret) 등록 (선택: `SYNC_PIN`).
+3. 학습 홈페이지 **14장 · 백업·복원**에서 PIN 번호만 입력하고 `[PIN 연결 확인]` → `[드라이브에 백업]` / `[드라이브에서 복원]` 사용.
