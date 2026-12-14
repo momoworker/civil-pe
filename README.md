@@ -1,18 +1,35 @@
-# 토목시공기술사 학습 스튜디오 v2.15 (2026-12-11)
+# CivilBook · 토목시공기술사 학습 스튜디오 v3.0 (멀티파일 전면 개편)
 
-오프라인 단일 HTML 학습 웹앱 (`index.html`, 5.78 MB, 5,775,541 B)
+`SiteBook` 스타일의 교과서형 멀티파일 정적 사이트 구조로 전면 개편한 **토목시공기술사 학습 스튜디오 v3.0**입니다.
 
-## v2.12 ~ v2.15 주요 업데이트 (2026-12-11)
-1. **v2.12 홈 대시보드 + 지표 통일**: 진입 홈 대시보드(D-day 자동계산, SRS 복습·오답·약한 분야·이어서 공부하기·오늘 목표 5종·최근 개정 3건), 강의 113→171편·법령 18→26 동적화, 6개 영역 지표 통일, 13개 공종↔출제기준 10개 분야 매핑표.
-2. **v2.13 피드백 루프 + 동선 연결**: 빈칸 '정답 보기' 완료 처리·SRS 익일 자동 예약, 빈칸 텍스트 채점 피드백, 답안 쓰기 실시간 키워드 점검, 도면 완료 시 내 도면 vs 정답 SVG 비교, 기출 버튼명 정비('봤음'·'복습 예약'), 기출→개념 및 내 현황→학습 양방향 이동.
-3. **v2.14 콘텐츠 보충 흡수**: 자료실 13개 하위 메뉴 4개 그룹핑(공식자료/학습자료/동향·사례/강의·카페), 자료실 상단 최근 개정 스트립.
-4. **v2.15 모바일·무게 최적화**: 모바일(360~430px) 컴팩트 헤더 + 하단 고정 6탭바, 하위 메뉴 가로 스크롤 전환, 개념·용어·서브노트 상세 '← 목록으로' 복귀 버튼 및 자동 스크롤.
+## 폴더 구조
+```text
+├── index.html                  # 00 홈 · 학습 로드맵 (히어로 CPM 시뮬레이터 + 5부 지도 + 14개 챕터)
+├── .nojekyll                   # GitHub Pages 정적 호스팅 호환
+├── assets/
+│   ├── book-shell.css          # 라이트(#f5f6f7/#c2410c) · 다크(#0f1113/#ffa94d) 디자인 시스템
+│   ├── book-shell.js           # 상단 고정 바, 읽기 진행 바, 340px 목차 드로어, 통합 실시간 검색, 100분 타이머
+│   ├── simulators.js           # 토목시공 인터랙티브 시뮬레이터 5종 엔진
+│   └── chapter-renderers.js    # 14개 챕터별 인터랙티브 뷰 렌더러
+├── chapters/                   # 01~14장 개별 HTML (필요한 data/*.js만 선택 로드)
+│   ├── 01-concepts.html        # 핵심 개념·서브노트·SVG 도해·개인 노트
+│   ├── 02-exam-bank.html       # 기출문제 은행 (제63~140회 · 2,418문항 · 랜덤 모의고사)
+│   ├── 03-exam-standard.html   # 2027 시험일정 · 합격률 · 최근 15회 빈출 키워드
+│   ├── 04-practice.html        # SRS 플래시카드 · 4지선다 퀴즈 · 서술 연습장
+│   ├── 05-answer-strategy.html # 22줄 답안지 & 100분 시간 배분 전략
+│   ├── 06-interview.html       # 구술 면접 대비 (45문항 · 132~140회 복기)
+│   ├── 07-simulators.html      # 토목시공 인터랙티브 시뮬레이터 5종
+│   ├── 08-formulas-glossary.html # 공식(67) · 암기법(50) · 용어사전(290)
+│   ├── 09-standards-laws.html  # KCS·KDS(1,339) · 법령(437) · 안전·품질 점검주기표(45)
+│   ├── 10-revisions-trends.html # 최근 개정 피드(27) · 2026 트렌드·정책·품질요약표(15)
+│   ├── 11-newtech-cases.html   # 건설신기술 NET(776) · CSI 사고사례
+│   ├── 12-handwritten-notes.html # 수기답안(41) · 웹 서브노트(188)
+│   ├── 13-lectures-cafes.html  # 유튜브 강의(171) · 네이버 카페(15)
+│   └── 14-progress-backup.html # 내 학습 현황 · 8주 히트맵 · JSON 백업/복원
+└── data/                       # 8개 경량 JS 데이터 모듈 (HTTP/HTTPS 및 오프라인 file:// 모두 동작)
+```
 
-## v2.15 배포 전 검증 수정 (v2.15_fix)
-- **수정**: 초기화 단계에서 `switchTab('notes')`·`checkPinOnStart()`가 파일 뒤쪽의 데이터 선언(`SUBCAT_MODEL_GUIDES`·`REVISION_FEED`·`ACCIDENT_CASES`)보다 먼저 실행돼 `ReferenceError: Cannot access 'SUBCAT_MODEL_GUIDES' before initialization`으로 초기화가 중단되던 문제. 초기 화면 렌더링을 스크립트 맨 끝(모든 데이터·오버라이드 준비 후)으로 이동.
-  - 수정 전 증상: 개념 상세 패널 공백, PIN 잠금 검사 미실행, 모바일 뒤로가기 버튼 주입 등 초기화 마무리 단계 미실행.
-- **수정**: 화면 하단 버전 표기 `v2.11` → `v2.15`, JSON 백업 파일명·Gist 설명의 버전 문자열 정리.
-- **검증**: 콘솔·페이지 오류 0건, 6개 탭·자료실 13개 하위메뉴·암기연습 6개 모드 정상, 1440px/390px 가로 넘침 0, `noindex` 유지, 교시별 타이머(1교시 10분/서술 25분/실전 100분) 정상.
-
-## 배포 방법
-- `index.html` 단일 파일을 브라우저에서 바로 열거나 GitHub Pages / Cloudflare Workers에 그대로 배포하면 됩니다.
+## GitHub 저장소(`momoworker/civil-pe`) 배포 방법
+1. `civil-pe-sitebook-v3.0-20261214.zip` 압축을 풉니다.
+2. 압축 해제된 폴더 안의 파일(`index.html`, `.nojekyll`, `assets/`, `chapters/`, `data/`, `README.md`)을 `momoworker/civil-pe` 저장소 루트(`main` 브랜치)에 업로드(커밋·푸시)합니다.
+3. GitHub Pages 또는 Cloudflare Workers에서 그대로 정적 서빙되며, 기존 `v2.x`와 동일한 `localStorage` 키를 사용하므로 같은 도메인에서 기존 학습 진도·노트·테마 설정이 그대로 이어집니다.

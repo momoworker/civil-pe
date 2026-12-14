@@ -1,0 +1,854 @@
+/* ==========================================================================
+   CivilBook v3.0 — Chapter Interactive Renderers (chapter-renderers.js)
+   Modular renderers for Chapters 01 ~ 14, preserving 100% of v2.24 datasets
+   and localStorage keys while adopting the clean SiteBook reading experience.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const S = () => window.CivilShell;
+  const D = () => window.__CIVIL_DATA || {};
+
+  // ---- Chapter 01: Core Concepts, Subcat Answers, SVG Diagrams & Personal Notes ----
+  function renderCh01() {
+    const root = document.getElementById('ch-app');
+    const data = D().concepts || {};
+    const notes = data.INITIAL_NOTES || [];
+    const subcats = Object.entries(data.SUBCAT_ANSWERS || {});
+    const diagrams = data.SVG_DIAGRAMS || {};
+    let userNotes = S().loadJSON(S().KEYS.NOTES, []);
+    let tab = 'core', q = S().getQueryParam('q'), masked = false;
+
+    function draw() {
+      const ql = q.trim().toLowerCase();
+      let bodyHtml = '';
+      if (tab === 'core') {
+        const list = [...userNotes, ...notes].filter(n => !ql || `${n.title} ${n.category} ${n.summary} ${n.content}`.toLowerCase().includes(ql));
+        bodyHtml = `<div style="display:flex;flex-direction:column;gap:14px">${list.map(n => `
+          <article class="sb-card">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">
+              <span class="sb-badge accent">${S().esc(n.category || '개인 노트')}</span>
+              ${n.session ? `<span class="sb-badge">${S().esc(n.session)}</span>` : ''}
+              ${n.tag ? `<span class="sb-badge blue">${S().esc(n.tag)}</span>` : ''}
+            </div>
+            <h3 class="sb-h3" style="margin-top:4px">${S().esc(n.title)}</h3>
+            ${n.summary ? `<p style="font-size:0.86rem;color:var(--muted);margin:0 0 10px">${S().esc(n.summary)}</p>` : ''}
+            <div style="font-size:0.9rem">${S().mdToHtml(n.content || '')}</div>
+          </article>
+        `).join('') || '<div class="sb-callout">일치하는 핵심 개념이 없습니다.</div>'}</div>`;
+      } else if (tab === 'subcats') {
+        const list = subcats.filter(([k, v]) => !ql || `${k} ${v.join(' ')}`.toLowerCase().includes(ql));
+        bodyHtml = `<div class="sb-grid-2">${list.map(([k, v]) => `
+          <div class="sb-card">
+            <h3 class="sb-h3" style="margin:0 0 8px;color:var(--accent)">${S().esc(k)}</h3>
+            <p style="font-size:0.86rem;margin:0 0 6px"><strong>정의·개요:</strong> ${S().esc(v[0] || '')}</p>
+            <p style="font-size:0.85rem;margin:0 0 6px;color:var(--text-2)"><strong>핵심 원리:</strong> ${S().esc(v[1] || '')}</p>
+            <p style="font-size:0.85rem;margin:0;color:var(--muted)"><strong>시공·관리:</strong> ${S().esc(v[2] || '')}</p>
+          </div>
+        `).join('')}</div>`;
+      } else if (tab === 'diagrams') {
+        bodyHtml = `<div class="sb-grid-2">${Object.entries(diagrams).map(([k, svg]) => `
+          <div class="sb-card">
+            <h3 class="sb-h3" style="margin:0 0 10px">${S().esc(k)}</h3>
+            <div style="background:#ffffff;border-radius:10px;padding:12px;border:1px solid var(--border)">${svg}</div>
+          </div>
+        `).join('')}</div>`;
+      } else if (tab === 'add') {
+        bodyHtml = `
+          <div class="sb-card">
+            <h3 class="sb-h3" style="margin-top:0">새 개인 서브노트 작성</h3>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <input id="nn-title" class="sb-input" placeholder="주제 제목 (예: 한중콘크리트 기온보정강도)" />
+              <input id="nn-cat" class="sb-input" placeholder="분류 (예: 콘크리트, 토공, 기초)" />
+              <textarea id="nn-content" class="sb-textarea" placeholder="핵심 내용을 작성하세요. {{중요 키워드}}로 감싸면 빈칸 암기 모드가 지원됩니다."></textarea>
+              <div><button type="button" id="nn-save" class="sb-btn sb-btn-primary">노트 저장</button></div>
+            </div>
+          </div>
+        `;
+      }
+
+      root.innerHTML = `
+        <div class="sb-tabs">
+          <button class="sb-tab ${tab==='core'?'active':''}" data-t="core">핵심 서브노트 (${notes.length + userNotes.length})</button>
+          <button class="sb-tab ${tab==='subcats'?'active':''}" data-t="subcats">세부주제 요약 (${subcats.length})</button>
+          <button class="sb-tab ${tab==='diagrams'?'active':''}" data-t="diagrams">답안지 SVG 도해 (${Object.keys(diagrams).length})</button>
+          <button class="sb-tab ${tab==='add'?'active':''}" data-t="add">+ 새 노트 작성</button>
+        </div>
+        ${tab !== 'add' ? `
+          <div class="sb-toolbar">
+            <input id="c1-q" class="sb-input" value="${S().esc(q)}" placeholder="개념·키워드 검색..." />
+            ${tab === 'core' ? `<button type="button" id="c1-mask" class="sb-btn ${masked?'sb-btn-primary':''}">${masked ? '빈칸 모두 보기' : '빈칸 가리기 (암기)'}</button>` : ''}
+          </div>
+        ` : ''}
+        ${bodyHtml}
+      `;
+      root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; draw(); }));
+      const qi = root.querySelector('#c1-q');
+      if (qi) qi.addEventListener('input', (e) => { q = e.target.value; draw(); });
+      const mb = root.querySelector('#c1-mask');
+      if (mb) mb.addEventListener('click', () => {
+        masked = !masked;
+        root.querySelectorAll('.sb-cloze').forEach(el => el.classList.toggle('masked', masked));
+        mb.textContent = masked ? '빈칸 모두 보기' : '빈칸 가리기 (암기)';
+        mb.classList.toggle('sb-btn-primary', masked);
+      });
+      if (masked) root.querySelectorAll('.sb-cloze').forEach(el => el.classList.add('masked'));
+      const sb = root.querySelector('#nn-save');
+      if (sb) sb.addEventListener('click', () => {
+        const title = root.querySelector('#nn-title').value.trim();
+        const content = root.querySelector('#nn-content').value.trim();
+        if (!title || !content) return S().toast('제목과 내용을 입력해 주세요.');
+        userNotes.unshift({ id: 'u_' + Date.now(), title, category: root.querySelector('#nn-cat').value.trim() || '개인 노트', content, tag: '내 노트' });
+        S().saveJSON(S().KEYS.NOTES, userNotes);
+        S().bumpDaily(1);
+        S().toast('개인 노트가 저장되었습니다.');
+        tab = 'core'; draw();
+      });
+    }
+    draw();
+  }
+
+  // ---- Chapter 02: Exam Bank (2,418 questions) ----
+  function renderCh02() {
+    const root = document.getElementById('ch-app');
+    const data = D().bank || {};
+    const bank = data.BANK_DATA || [];
+    const hwByQk = {};
+    (data.HANDWRITTEN_SAMPLES || []).forEach(h => { if (h.qk) hwByQk[h.qk] = h; });
+    const cats = [...new Set(bank.map(r => r[3]))];
+    const rounds = [...new Set(bank.map(r => r[0]))].sort((a, b) => b - a);
+    let progress = S().loadJSON(S().KEYS.BANK, {});
+    let q = S().getQueryParam('q'), cat = '', round = '', period = '', page = 1, mockMode = false;
+    const pageSize = 30;
+
+    function getStatus(qk) { return (progress[qk] && progress[qk].status) || ''; }
+    function setStatus(qk, st) {
+      progress[qk] = { ...(progress[qk] || {}), status: st, updatedAt: Date.now() };
+      S().saveJSON(S().KEYS.BANK, progress);
+      S().bumpDaily(1);
+      draw();
+    }
+
+    function draw() {
+      const ql = q.trim().toLowerCase();
+      let rows = bank;
+      if (mockMode) {
+        const p1 = bank.filter(r => r[1] === '1교시').sort(() => Math.random() - 0.5).slice(0, 13);
+        const p2 = bank.filter(r => r[1] !== '1교시').sort(() => Math.random() - 0.5).slice(0, 6);
+        rows = [...p1, ...p2];
+      } else {
+        rows = bank.filter(r => {
+          if (cat && r[3] !== cat) return false;
+          if (round && String(r[0]) !== round) return false;
+          if (period && r[1] !== period) return false;
+          if (ql && !`${r[0]} ${r[3]} ${r[4]} ${r[5]} ${r[6]}`.toLowerCase().includes(ql)) return false;
+          return true;
+        });
+      }
+      const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+      page = Math.min(page, totalPages);
+      const slice = mockMode ? rows : rows.slice((page - 1) * pageSize, page * pageSize);
+
+      root.innerHTML = `
+        <div class="sb-toolbar">
+          <input id="b-q" class="sb-input" value="${S().esc(q)}" placeholder="문항·키워드 검색 (예: 액상화, 한중콘크리트, 보강토)..." />
+          <select id="b-cat" class="sb-select"><option value="">전체 분야</option>${cats.map(c => `<option value="${S().esc(c)}" ${cat===c?'selected':''}>${S().esc(c)}</option>`).join('')}</select>
+          <select id="b-round" class="sb-select"><option value="">전체 회차 (${rounds.length}회)</option>${rounds.map(r => `<option value="${r}" ${round===String(r)?'selected':''}>제${r}회</option>`).join('')}</select>
+          <select id="b-per" class="sb-select"><option value="">전체 교시</option>${['1교시','2교시','3교시','4교시'].map(p => `<option value="${p}" ${period===p?'selected':''}>${p}</option>`).join('')}</select>
+          <button type="button" id="b-mock" class="sb-btn ${mockMode?'sb-btn-primary':''}">${mockMode ? '전체 목록 복귀' : '랜덤 모의고사'}</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:0.84rem;color:var(--muted)">
+          <span>${mockMode ? '실전 랜덤 모의고사 (1교시 13문 + 서술 6문)' : `검색 결과 ${rows.length.toLocaleString()}문항`}</span>
+          ${!mockMode ? `<div style="display:flex;gap:6px;align-items:center"><button class="sb-btn" id="b-prev" ${page<=1?'disabled':''}>이전</button><span class="mono">${page} / ${totalPages}</span><button class="sb-btn" id="b-next" ${page>=totalPages?'disabled':''}>다음</button></div>` : ''}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${slice.map(r => {
+            const pNum = String(r[1]).replace(/\D/g, '');
+            const qk = `제${r[0]}회-${pNum}-${r[2]}`;
+            const st = getStatus(qk);
+            const hw = hwByQk[qk];
+            return `
+              <div class="sb-card" style="padding:14px 16px">
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px">
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+                    <span class="sb-badge accent mono">제${r[0]}회 (${r[7] || ''}) · ${S().esc(r[1])} ${r[2]}번</span>
+                    <span class="sb-badge">${S().esc(r[3])} / ${S().esc(r[4])}</span>
+                    ${hw ? `<a href="${S().esc(hw.url)}" target="_blank" rel="noopener" class="sb-badge green">수기답안 ↗</a>` : ''}
+                  </div>
+                  <div style="display:flex;gap:4px">
+                    ${[['seen','봤음'],['review','복습'],['done','완료']].map(([code, lbl]) => `
+                      <button type="button" class="sb-btn ${st===code?'sb-btn-primary':''}" style="min-height:28px;padding:3px 9px;font-size:0.75rem" data-st="${code}" data-qk="${qk}">${lbl}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div style="font-size:0.95rem;font-weight:600">${S().esc(r[6])}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      root.querySelector('#b-q').addEventListener('input', e => { q = e.target.value; page = 1; mockMode = false; draw(); });
+      root.querySelector('#b-cat').addEventListener('change', e => { cat = e.target.value; page = 1; mockMode = false; draw(); });
+      root.querySelector('#b-round').addEventListener('change', e => { round = e.target.value; page = 1; mockMode = false; draw(); });
+      root.querySelector('#b-per').addEventListener('change', e => { period = e.target.value; page = 1; mockMode = false; draw(); });
+      root.querySelector('#b-mock').addEventListener('click', () => { mockMode = !mockMode; draw(); });
+      const prev = root.querySelector('#b-prev'), next = root.querySelector('#b-next');
+      if (prev) prev.addEventListener('click', () => { if (page > 1) { page--; draw(); window.scrollTo(0, 0); } });
+      if (next) next.addEventListener('click', () => { if (page < totalPages) { page++; draw(); window.scrollTo(0, 0); } });
+      root.querySelectorAll('[data-qk]').forEach(b => b.addEventListener('click', () => setStatus(b.dataset.qk, b.dataset.st)));
+    }
+    draw();
+  }
+
+  // ---- Chapter 03: Exam Standard & Recent 15-Round Stats ----
+  function renderCh03() {
+    const root = document.getElementById('ch-app');
+    const ref = D().reference || {};
+    const pass = ref.PASS_RATE_RECENT || [];
+    const r15 = ref.RECENT15_STATS || {};
+    const kws = (r15.keywords || []).slice(0, 20);
+    const sched = (ref.SCHEDULE_DATA && ref.SCHEDULE_DATA.rounds) || [];
+    root.innerHTML = `
+      <h2 class="sb-h2" id="sec-schedule">2027년 시험 일정 (제141~143회)</h2>
+      <div class="sb-table-wrap"><table class="sb-table">
+        <tr><th>회차</th><th>필기 원서접수</th><th>필기 시험일</th><th>필기 발표</th><th>면접 시험</th><th>최종 발표</th></tr>
+        ${sched.map(s => `<tr><td class="mono"><strong>${S().esc(s.round || s.name || '')}</strong></td><td>${S().esc(s.written_apply || '')}</td><td class="mono" style="color:var(--accent);font-weight:700">${S().esc(s.written_exam || '')}</td><td>${S().esc(s.written_result || '')}</td><td>${S().esc(s.interview_exam || '')}</td><td>${S().esc(s.final_result || '')}</td></tr>`).join('')}
+      </table></div>
+
+      <h2 class="sb-h2" id="sec-pass">최근 6개년 합격률 추이 (Q-Net)</h2>
+      <div class="sb-table-wrap"><table class="sb-table">
+        <tr><th>연도</th><th>필기 응시</th><th>필기 합격</th><th>필기 합격률</th><th>실기(면접) 응시</th><th>최종 합격</th><th>면접 합격률</th></tr>
+        ${pass.map(p => `<tr><td class="mono"><strong>${S().esc(p.year)}</strong></td><td class="mono">${Number(p.written_applicants).toLocaleString()}</td><td class="mono">${p.written_pass}</td><td class="mono" style="color:var(--accent);font-weight:700">${p.written_pass_rate}%</td><td class="mono">${p.practical_applicants}</td><td class="mono">${p.practical_pass}</td><td class="mono" style="color:var(--green);font-weight:700">${p.practical_pass_rate}%</td></tr>`).join('')}
+      </table></div>
+
+      <h2 class="sb-h2" id="sec-hot">최근 15회차(제126~140회) 최다 출제 키워드 TOP 20</h2>
+      <div class="sb-grid-4">
+        ${kws.map(k => `<a class="sb-card-link" href="02-exam-bank.html?q=${encodeURIComponent(k.keyword)}"><div style="display:flex;justify-content:space-between;align-items:center"><strong>${k.rank}. ${S().esc(k.keyword)}</strong><span class="sb-badge accent mono">${k.count}회</span></div></a>`).join('')}
+      </div>
+    `;
+    S().buildToc();
+  }
+
+  // ---- Chapter 04: SRS Flashcard + 4-Choice Quiz + Essay Practice ----
+  function renderCh04() {
+    const root = document.getElementById('ch-app');
+    const ref = D().reference || {};
+    const terms = ref.GLOSSARY_DB || [];
+    let srs = S().loadJSON(S().KEYS.SRS, {});
+    let essays = S().loadJSON(S().KEYS.ESSAYS, []);
+    let mode = 'flash', idx = 0, flipped = false, quizScore = 0, quizTotal = 0;
+
+    function nextQuiz() {
+      const target = terms[Math.floor(Math.random() * terms.length)];
+      const wrongs = [];
+      while (wrongs.length < 3 && terms.length > 4) {
+        const cand = terms[Math.floor(Math.random() * terms.length)];
+        if (cand.id !== target.id && !wrongs.includes(cand)) wrongs.push(cand);
+      }
+      const opts = [target, ...wrongs].sort(() => Math.random() - 0.5);
+      return { target, opts, picked: null };
+    }
+    let quiz = terms.length ? nextQuiz() : null;
+
+    function draw() {
+      let body = '';
+      if (mode === 'flash' && terms.length) {
+        const cur = terms[idx % terms.length];
+        body = `
+          <div class="sb-card" style="text-align:center;padding:34px 24px">
+            <div style="margin-bottom:10px"><span class="sb-badge accent">${S().esc(cur.category)}</span> <span class="sb-badge mono">${(idx % terms.length) + 1} / ${terms.length}</span></div>
+            <h2 style="font-size:1.6rem;margin:8px 0">${S().esc(cur.term)}</h2>
+            ${cur.en ? `<div class="mono" style="font-size:0.85rem;color:var(--muted);margin-bottom:16px">${S().esc(cur.en)}</div>` : ''}
+            ${flipped ? `
+              <div class="sb-callout" style="text-align:left;max-width:640px;margin:16px auto">
+                <p style="margin:0 0 8px"><strong>정의:</strong> ${S().esc(cur.definition)}</p>
+                ${cur.mechanism ? `<p style="margin:0;color:var(--text-2)"><strong>메커니즘:</strong> ${S().esc(cur.mechanism)}</p>` : ''}
+              </div>
+              <div style="display:flex;justify-content:center;gap:8px;margin-top:16px;flex-wrap:wrap">
+                <button class="sb-btn" data-rate="1">다시 (1일)</button>
+                <button class="sb-btn" data-rate="3">보통 (3일)</button>
+                <button class="sb-btn sb-btn-primary" data-rate="7">완벽 (7일)</button>
+              </div>
+            ` : `<button class="sb-btn sb-btn-primary" id="f-flip" style="margin-top:12px">정답 확인 (Space)</button>`}
+          </div>
+        `;
+      } else if (mode === 'quiz' && quiz) {
+        body = `
+          <div class="sb-card">
+            <div style="display:flex;justify-content:space-between;margin-bottom:10px">
+              <span class="sb-badge blue">4지선다 용어 퀴즈</span>
+              <span class="mono" style="font-size:0.84rem;font-weight:700">점수: ${quizScore} / ${quizTotal}</span>
+            </div>
+            <p style="font-size:1rem;font-weight:600;margin:0 0 16px">${S().esc(quiz.target.definition)}</p>
+            <div style="display:grid;gap:8px">
+              ${quiz.opts.map((o, i) => {
+                let style = '';
+                if (quiz.picked !== null) {
+                  if (o.id === quiz.target.id) style = 'border-color:var(--green);background:var(--green-soft);color:var(--green)';
+                  else if (i === quiz.picked) style = 'border-color:var(--red);background:var(--red-soft);color:var(--red)';
+                }
+                return `<button class="sb-btn" style="justify-content:flex-start;${style}" data-qopt="${i}">${i + 1}. ${S().esc(o.term)} ${o.en ? `(${S().esc(o.en)})` : ''}</button>`;
+              }).join('')}
+            </div>
+            ${quiz.picked !== null ? `<div style="margin-top:14px"><button class="sb-btn sb-btn-primary" id="q-next">다음 문제 →</button></div>` : ''}
+          </div>
+        `;
+      } else if (mode === 'essay') {
+        body = `
+          <div class="sb-card">
+            <h3 class="sb-h3" style="margin-top:0">22줄 답안지 서술 연습장</h3>
+            <input id="es-title" class="sb-input" style="width:100%;margin-bottom:10px" placeholder="연습 문항 제목 (예: 제140회 2교시 3번 콘크리트 시공이음)" />
+            <textarea id="es-body" class="sb-textarea" style="min-height:220px" placeholder="1. 개요\n2. 원인 및 메커니즘\n3. 시공 대책 및 품질관리\n4. 결론 및 제언"></textarea>
+            <div style="margin-top:10px;display:flex;gap:8px"><button id="es-save" class="sb-btn sb-btn-primary">답안 저장</button></div>
+          </div>
+          ${essays.length ? `<h3 class="sb-h3">저장된 연습 답안 (${essays.length})</h3><div style="display:grid;gap:10px">${essays.map(e => `<div class="sb-card"><strong>${S().esc(e.title)}</strong><div style="font-size:0.78rem;color:var(--muted);margin:4px 0">${new Date(e.at).toLocaleDateString('ko-KR')}</div><pre style="white-space:pre-wrap;font-family:inherit;font-size:0.86rem;margin:6px 0 0">${S().esc(e.body)}</pre></div>`).join('')}</div>` : ''}
+        `;
+      }
+
+      root.innerHTML = `
+        <div class="sb-tabs">
+          <button class="sb-tab ${mode==='flash'?'active':''}" data-m="flash">SRS 플래시카드 (${terms.length})</button>
+          <button class="sb-tab ${mode==='quiz'?'active':''}" data-m="quiz">4지선다 퀴즈</button>
+          <button class="sb-tab ${mode==='essay'?'active':''}" data-m="essay">서술형 연습장 (${essays.length})</button>
+        </div>
+        ${body}
+      `;
+      root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { mode = b.dataset.m; draw(); }));
+      const flipBtn = root.querySelector('#f-flip');
+      if (flipBtn) flipBtn.addEventListener('click', () => { flipped = true; draw(); });
+      root.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => {
+        const cur = terms[idx % terms.length];
+        srs[cur.id] = { due: Date.now() + parseInt(b.dataset.rate, 10) * 86400000, count: ((srs[cur.id] && srs[cur.id].count) || 0) + 1 };
+        S().saveJSON(S().KEYS.SRS, srs);
+        S().bumpDaily(1);
+        idx++; flipped = false; draw();
+      }));
+      root.querySelectorAll('[data-qopt]').forEach(b => b.addEventListener('click', () => {
+        if (quiz.picked !== null) return;
+        const i = parseInt(b.dataset.qopt, 10);
+        quiz.picked = i; quizTotal++;
+        if (quiz.opts[i].id === quiz.target.id) quizScore++;
+        S().bumpDaily(1);
+        draw();
+      }));
+      const qn = root.querySelector('#q-next');
+      if (qn) qn.addEventListener('click', () => { quiz = nextQuiz(); draw(); });
+      const es = root.querySelector('#es-save');
+      if (es) es.addEventListener('click', () => {
+        const t = root.querySelector('#es-title').value.trim(), b = root.querySelector('#es-body').value.trim();
+        if (!t || !b) return S().toast('제목과 답안을 입력해 주세요.');
+        essays.unshift({ id: Date.now(), title: t, body: b, at: Date.now() });
+        S().saveJSON(S().KEYS.ESSAYS, essays);
+        S().bumpDaily(2);
+        S().toast('연습 답안이 저장되었습니다.');
+        draw();
+      });
+    }
+    draw();
+  }
+
+  // ---- Chapter 05: 22-Line Answer Sheet & 100-Min Strategy ----
+  function renderCh05() {
+    const root = document.getElementById('ch-app');
+    const ref = D().reference || {};
+    const templates = ref.STRATEGY_TEMPLATES || [];
+    root.innerHTML = `
+      <h2 class="sb-h2" id="sec-time">1~4교시 100분 시간 배분 황금률</h2>
+      <div class="sb-grid-2">
+        <div class="sb-card">
+          <span class="sb-badge accent">1교시 · 용어 (13문 중 10문 선택)</span>
+          <h3 class="sb-h3">문항당 10분 · 1~1.2페이지 압축</h3>
+          <ul style="padding-left:18px;font-size:0.88rem">
+            <li>문제 선별(5분) → 문항당 9.5분(개요 3줄 + 핵심원리/비교표 + 시공 유의사항 + 도식)</li>
+            <li>정의 첫 문장에 <strong>공학적 키워드·단위·KCS 기준</strong>을 반드시 배치</li>
+          </ul>
+        </div>
+        <div class="sb-card">
+          <span class="sb-badge blue">2~4교시 · 서술 (6문 중 4문 선택)</span>
+          <h3 class="sb-h3">문항당 25분 · 3페이지(66줄) 전개</h3>
+          <ul style="padding-left:18px;font-size:0.88rem">
+            <li>문제정독·목차 잡기(2분) → 필수답안(15분) → 차별화(현장경험·최신개정·신기술, 8분)</li>
+            <li>페이지마다 최소 1개의 <strong>비교표 또는 단면도/흐름도</strong> 배치로 채점 가독성 확보</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2 class="sb-h2" id="sec-templates">유형별 서술 답안 대제목 템플릿 (4종)</h2>
+      <div class="sb-grid-2">
+        ${templates.map(t => `
+          <div class="sb-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <span class="sb-badge accent">${S().esc(t.badge)}</span>
+              <span class="sb-badge">${S().esc(t.session)}</span>
+            </div>
+            <p style="font-size:0.82rem;color:var(--muted);margin:4px 0 10px">대표 문항: ${S().esc(t.examples)}</p>
+            <ol style="padding-left:18px;margin:0;font-size:0.86rem">
+              ${(t.sections || []).map(s => `<li style="margin:4px 0">${S().esc(s)}</li>`).join('')}
+            </ol>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    S().buildToc();
+  }
+
+  // ---- Chapter 06: Oral Interview Prep (45 Q&As) ----
+  function renderCh06() {
+    const root = document.getElementById('ch-app');
+    const items = (D().practice && D().practice.INTERVIEW_QA) || [];
+    const fields = [...new Set(items.map(x => x.field))];
+    let done = S().loadJSON(S().KEYS.INTERVIEW, {});
+    let q = S().getQueryParam('q'), field = '';
+
+    function draw() {
+      const ql = q.trim().toLowerCase();
+      const list = items.filter(x => (!field || x.field === field) && (!ql || `${x.field} ${x.detailItem} ${x.question} ${(x.answerOutline||[]).join(' ')}`.toLowerCase().includes(ql)));
+      root.innerHTML = `
+        <div class="sb-toolbar">
+          <input id="iv-q" class="sb-input" value="${S().esc(q)}" placeholder="면접 질문·키워드 검색 (예: 설계변경, 그라우팅, 복합말뚝, 신안산선)..." />
+          <select id="iv-f" class="sb-select"><option value="">전체 분야 (${items.length})</option>${fields.map(f => `<option value="${S().esc(f)}" ${field===f?'selected':''}>${S().esc(f)}</option>`).join('')}</select>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          ${list.map(x => `
+            <details class="sb-card" style="padding:14px 18px">
+              <summary style="cursor:pointer;list-style:none">
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <span class="sb-badge accent">${S().esc(x.field)}</span>
+                    <span class="sb-badge">${S().esc(x.detailItem)}</span>
+                  </div>
+                  <button type="button" class="sb-btn ${done[x.id]?'sb-btn-primary':''}" style="min-height:28px;padding:3px 10px;font-size:0.75rem" data-iv="${x.id}">${done[x.id]?'연습 완료':'체크'}</button>
+                </div>
+                <div style="font-size:0.96rem;font-weight:700">${S().esc(x.question)}</div>
+              </summary>
+              <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border-soft)">
+                <ul style="margin:0 0 10px;padding-left:18px;font-size:0.88rem">
+                  ${(x.answerOutline || []).map(a => `<li style="margin:5px 0">${S().esc(a)}</li>`).join('')}
+                </ul>
+                <div style="font-size:0.78rem;color:var(--muted)">근거: ${S().esc(x.basis || '')} ${x.sourceUrl ? `· <a href="${S().esc(x.sourceUrl)}" target="_blank" rel="noopener">출처 ↗</a>` : ''}</div>
+              </div>
+            </details>
+          `).join('')}
+        </div>
+      `;
+      root.querySelector('#iv-q').addEventListener('input', e => { q = e.target.value; draw(); });
+      root.querySelector('#iv-f').addEventListener('change', e => { field = e.target.value; draw(); });
+      root.querySelectorAll('[data-iv]').forEach(b => b.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        done[b.dataset.iv] = !done[b.dataset.iv];
+        S().saveJSON(S().KEYS.INTERVIEW, done);
+        S().bumpDaily(1);
+        draw();
+      }));
+    }
+    draw();
+  }
+
+  // ---- Chapter 07: 5 Interactive Civil Engineering Simulators ----
+  function renderCh07() {
+    const sim = window.CivilSimulators;
+    sim.mountCPM(document.getElementById('sim-1'), false);
+    sim.mountEarthPressure(document.getElementById('sim-2'));
+    sim.mountExcavation(document.getElementById('sim-3'));
+    sim.mountConcrete(document.getElementById('sim-4'));
+    sim.mountCompaction(document.getElementById('sim-5'));
+    S().buildToc();
+  }
+
+  // ---- Chapter 08: Formulas (67), Mnemonics (50), Glossary (290) ----
+  function renderCh08() {
+    const root = document.getElementById('ch-app');
+    const ref = D().reference || {};
+    const formulas = ref.FORMULAS_DB || [];
+    const mnem = ref.MNEMONICS_DB || [];
+    const gloss = ref.GLOSSARY_DB || [];
+    let tab = S().getQueryParam('tab') || 'formulas';
+    let q = S().getQueryParam('q');
+
+    function draw() {
+      const ql = q.trim().toLowerCase();
+      let html = '';
+      if (tab === 'formulas') {
+        const list = formulas.filter(f => !ql || `${f.name} ${f.category} ${f.formula}`.toLowerCase().includes(ql));
+        html = `<div class="sb-grid-2">${list.map(f => `
+          <div class="sb-card">
+            <span class="sb-badge accent">${S().esc(f.category)}</span>
+            <h3 class="sb-h3" style="margin:6px 0">${S().esc(f.name)}</h3>
+            <div class="sb-callout mono" style="font-weight:700;color:var(--accent-2);margin:8px 0">${S().esc(f.formula)}</div>
+            <div style="font-size:0.82rem;color:var(--muted)">${(f.notes || []).map(n => `• ${S().esc(n)}`).join('<br>')}</div>
+          </div>
+        `).join('')}</div>`;
+      } else if (tab === 'mnemonics') {
+        const list = mnem.filter(m => !ql || `${m.target} ${m.mnemonic} ${m.category} ${(m.items||[]).join(' ')}`.toLowerCase().includes(ql));
+        html = `<div class="sb-grid-2">${list.map(m => `
+          <div class="sb-card">
+            <span class="sb-badge blue">${S().esc(m.category)}</span>
+            <h3 class="sb-h3" style="margin:6px 0">${S().esc(m.target)}</h3>
+            <div style="font-size:1.05rem;font-weight:800;color:var(--accent);margin:6px 0">${S().esc(m.mnemonic)}</div>
+            <div style="font-size:0.83rem;color:var(--text-2)">${(m.items || []).join(' · ')}</div>
+          </div>
+        `).join('')}</div>`;
+      } else {
+        const list = gloss.filter(g => !ql || `${g.term} ${g.en||''} ${g.category} ${g.definition}`.toLowerCase().includes(ql));
+        html = `<div style="display:grid;gap:10px">${list.slice(0, 120).map(g => `
+          <div class="sb-card" style="padding:14px 16px">
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px">
+              <strong>${S().esc(g.term)}</strong>
+              ${g.en ? `<span class="mono" style="font-size:0.78rem;color:var(--muted)">${S().esc(g.en)}</span>` : ''}
+              <span class="sb-badge" style="margin-left:auto">${S().esc(g.category)}</span>
+            </div>
+            <p style="font-size:0.86rem;margin:0">${S().esc(g.definition)}</p>
+          </div>
+        `).join('')}</div>`;
+      }
+      root.innerHTML = `
+        <div class="sb-tabs">
+          <button class="sb-tab ${tab==='formulas'?'active':''}" data-t="formulas">핵심 공식 (${formulas.length})</button>
+          <button class="sb-tab ${tab==='mnemonics'?'active':''}" data-t="mnemonics">두문자 암기법 (${mnem.length})</button>
+          <button class="sb-tab ${tab==='glossary'?'active':''}" data-t="glossary">용어사전 (${gloss.length})</button>
+        </div>
+        <div class="sb-toolbar"><input id="c8-q" class="sb-input" value="${S().esc(q)}" placeholder="공식·암기법·용어 검색..." /></div>
+        ${html}
+      `;
+      root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; draw(); }));
+      root.querySelector('#c8-q').addEventListener('input', e => { q = e.target.value; draw(); });
+    }
+    draw();
+  }
+
+  // ---- Chapter 09: KCS/KDS (1,339), Laws (26/437), Cycles (45) ----
+  function renderCh09() {
+    const root = document.getElementById('ch-app');
+    const lk = D().lawsKcs || {};
+    const kcs = lk.KCS_DB || [];
+    const laws = lk.LAWS_DB || [];
+    const cycles = lk.LAW_CYCLES || [];
+    let tab = 'cycles', q = S().getQueryParam('q');
+
+    function draw() {
+      const ql = q.trim().toLowerCase();
+      let html = '';
+      if (tab === 'cycles') {
+        const list = cycles.filter(c => !ql || `${c.category} ${c.subject} ${c.item} ${c.threshold} ${c.basis}`.toLowerCase().includes(ql));
+        html = `<div class="sb-table-wrap"><table class="sb-table">
+          <tr><th>분야</th><th>대상</th><th>기준·주기·수치</th><th>근거</th></tr>
+          ${list.map(c => `<tr><td><span class="sb-badge accent">${S().esc(c.category)}</span></td><td><strong>${S().esc(c.subject)}</strong><div style="font-size:0.78rem;color:var(--muted)">${S().esc(c.item)}</div></td><td style="font-size:0.84rem">${S().esc(c.threshold)}</td><td style="font-size:0.78rem;color:var(--muted)">${S().esc(c.basis)}</td></tr>`).join('')}
+        </table></div>`;
+      } else if (tab === 'kcs') {
+        const list = kcs.filter(r => !ql || `${r[1]} ${r[2]} ${r[3]}`.toLowerCase().includes(ql)).slice(0, 100);
+        html = `<div class="sb-table-wrap"><table class="sb-table">
+          <tr><th>코드</th><th>명칭</th><th>분야</th><th>개정일</th><th>원문</th></tr>
+          ${list.map(r => `<tr><td class="mono"><strong>${S().esc(r[1])}</strong></td><td>${S().esc(r[2])}</td><td>${S().esc(r[3])}</td><td class="mono">${S().esc(r[4])}</td><td><a href="${S().esc(r[5])}" target="_blank" rel="noopener">열람 ↗</a></td></tr>`).join('')}
+        </table></div>`;
+      } else {
+        const list = laws.filter(r => !ql || `${r[0]} ${r[1]} ${r[2]} ${r[3]}`.toLowerCase().includes(ql)).slice(0, 120);
+        html = `<div style="display:grid;gap:8px">${list.map(r => `
+          <div class="sb-card" style="padding:12px 16px">
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><span class="sb-badge blue">${S().esc(r[0])}</span><strong class="mono">${S().esc(r[1])}</strong><span>${S().esc(r[2])}</span></div>
+            <div style="font-size:0.85rem;color:var(--text-2)">${S().esc(r[3])}</div>
+          </div>
+        `).join('')}</div>`;
+      }
+      root.innerHTML = `
+        <div class="sb-tabs">
+          <button class="sb-tab ${tab==='cycles'?'active':''}" data-t="cycles">안전·품질 점검주기표 (${cycles.length})</button>
+          <button class="sb-tab ${tab==='kcs'?'active':''}" data-t="kcs">KCS·KDS 기준 (${kcs.length})</button>
+          <button class="sb-tab ${tab==='laws'?'active':''}" data-t="laws">법령 핵심 조문 (${laws.length})</button>
+        </div>
+        <div class="sb-toolbar"><input id="c9-q" class="sb-input" value="${S().esc(q)}" placeholder="코드·법령·기준 수치 검색 (예: 185, KCS 10 50 10, 비계, 안전관리계획)..." /></div>
+        ${html}
+      `;
+      root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; draw(); }));
+      root.querySelector('#c9-q').addEventListener('input', e => { q = e.target.value; draw(); });
+    }
+    draw();
+  }
+
+  // ---- Chapter 10: Revisions (27) & 2026 Trends (15) ----
+  function renderCh10() {
+    const root = document.getElementById('ch-app');
+    const tt = D().trendsTech || {};
+    const revs = tt.REVISION_FEED || [];
+    const trends = tt.TRENDS_2026 || [];
+    let tab = 'revs', q = S().getQueryParam('q');
+
+    function draw() {
+      const ql = q.trim().toLowerCase();
+      let html = '';
+      if (tab === 'revs') {
+        const list = revs.filter(r => !ql || `${r.code} ${r.title} ${r.summary} ${r.examPoint}`.toLowerCase().includes(ql));
+        html = `<div style="display:grid;gap:12px">${list.map(r => `
+          <article class="sb-card">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">
+              <span class="sb-badge accent mono">${S().esc(r.code)}</span>
+              <span class="sb-badge mono">${S().esc(r.effectiveDate)}</span>
+              ${r.sourceUrl ? `<a href="${S().esc(r.sourceUrl)}" target="_blank" rel="noopener" style="margin-left:auto;font-size:0.8rem">원문 ↗</a>` : ''}
+            </div>
+            <h3 class="sb-h3" style="margin:4px 0 8px">${S().esc(r.title)}</h3>
+            <p style="font-size:0.88rem;margin:0 0 8px">${S().esc(r.summary)}</p>
+            ${r.examPoint ? `<div class="sb-callout" style="font-size:0.84rem"><strong>답안 활용 포인트:</strong> ${S().esc(r.examPoint)}</div>` : ''}
+          </article>
+        `).join('')}</div>`;
+      } else {
+        const list = trends.filter(t => !ql || `${t.title} ${t.body}`.toLowerCase().includes(ql));
+        html = `<div style="display:grid;gap:14px">${list.map(t => `
+          <article class="sb-card">
+            <h3 class="sb-h3" style="margin-top:0;color:var(--accent)">${S().esc(t.title)}</h3>
+            <div style="font-size:0.88rem">${S().mdToHtml(t.body)}</div>
+          </article>
+        `).join('')}</div>`;
+      }
+      root.innerHTML = `
+        <div class="sb-tabs">
+          <button class="sb-tab ${tab==='revs'?'active':''}" data-t="revs">최근 개정 피드 (${revs.length})</button>
+          <button class="sb-tab ${tab==='trends'?'active':''}" data-t="trends">2026 트렌드·정책·품질표 (${trends.length})</button>
+        </div>
+        <div class="sb-toolbar"><input id="c10-q" class="sb-input" value="${S().esc(q)}" placeholder="개정 고시·정책·기준 검색..." /></div>
+        ${html}
+      `;
+      root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; draw(); }));
+      root.querySelector('#c10-q').addEventListener('input', e => { q = e.target.value; draw(); });
+    }
+    draw();
+  }
+
+  // ---- Chapter 11: NET (776) & CSI Accident Cases ----
+  function renderCh11() {
+    const root = document.getElementById('ch-app');
+    const tt = D().trendsTech || {};
+    const net = tt.NET_CIVIL_TECH || [];
+    const csi = tt.CSI_SUMMARY || [];
+    const cats = [...new Set(net.map(x => x[3]))];
+    let tab = 'net', q = S().getQueryParam('q'), cat = '', limit = 40;
+
+    function draw() {
+      const ql = q.trim().toLowerCase();
+      let html = '';
+      if (tab === 'net') {
+        const list = net.filter(x => (!cat || x[3] === cat) && (!ql || `${x[0]} ${x[3]} ${x[5]} ${x[6]} ${x[7]}`.toLowerCase().includes(ql)));
+        html = `
+          <div style="font-size:0.84rem;color:var(--muted);margin-bottom:10px">총 ${list.length}건 (2026 KAIA 최신 공고 상단 배치)</div>
+          <div style="display:grid;gap:10px">
+            ${list.slice(0, limit).map(x => `
+              <div class="sb-card" style="padding:14px 16px">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+                  <span class="sb-badge accent mono">제${x[0]}호</span>
+                  <span class="sb-badge blue">${S().esc(x[3])}</span>
+                  <span class="sb-badge mono">${S().esc(x[2])}</span>
+                </div>
+                <div style="font-weight:700;font-size:0.94rem;margin-bottom:6px">${S().esc(x[5])}</div>
+                <div style="font-size:0.84rem;color:var(--text-2)">${S().esc(String(x[7] || '').slice(0, 260))}</div>
+              </div>
+            `).join('')}
+          </div>
+          ${list.length > limit ? `<div style="text-align:center;margin-top:16px"><button id="net-more" class="sb-btn">더 보기 (${limit} / ${list.length})</button></div>` : ''}
+        `;
+      } else {
+        html = `<div style="display:grid;gap:14px">${csi.map(c => `<div class="sb-card"><h3 class="sb-h3" style="margin-top:0">${S().esc(c.title)}</h3><div style="font-size:0.88rem">${S().mdToHtml(c.body)}</div></div>`).join('')}</div>`;
+      }
+      root.innerHTML = `
+        <div class="sb-tabs">
+          <button class="sb-tab ${tab==='net'?'active':''}" data-t="net">건설신기술 NET (${net.length})</button>
+          <button class="sb-tab ${tab==='csi'?'active':''}" data-t="csi">CSI 건설사고 사례 (${csi.length})</button>
+        </div>
+        ${tab === 'net' ? `
+          <div class="sb-toolbar">
+            <input id="c11-q" class="sb-input" value="${S().esc(q)}" placeholder="신기술명·공법·키워드 검색..." />
+            <select id="c11-cat" class="sb-select"><option value="">전체 분야</option>${cats.map(c => `<option value="${S().esc(c)}" ${cat===c?'selected':''}>${S().esc(c)}</option>`).join('')}</select>
+          </div>
+        ` : ''}
+        ${html}
+      `;
+      root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; draw(); }));
+      const qi = root.querySelector('#c11-q'); if (qi) qi.addEventListener('input', e => { q = e.target.value; limit = 40; draw(); });
+      const ci = root.querySelector('#c11-cat'); if (ci) ci.addEventListener('change', e => { cat = e.target.value; limit = 40; draw(); });
+      const mb = root.querySelector('#net-more'); if (mb) mb.addEventListener('click', () => { limit += 40; draw(); });
+    }
+    draw();
+  }
+
+  // ---- Chapter 12: Handwritten (41) & Web Subnotes (188) ----
+  function renderCh12() {
+    const root = document.getElementById('ch-app');
+    const ar = D().archive || {};
+    const hw = ar.HANDWRITTEN_SAMPLES || [];
+    const sub = ar.SUBNOTES_INDEX || [];
+    let tab = 'hw', q = S().getQueryParam('q'), cat = '';
+
+    function draw() {
+      const ql = q.trim().toLowerCase();
+      let html = '';
+      if (tab === 'hw') {
+        const list = hw.filter(x => (!cat || x.category === cat) && (!ql || `${x.title} ${x.author} ${x.platform} ${x.summary} ${x.qk||''}`.toLowerCase().includes(ql)));
+        html = `<div class="sb-grid-2">${list.map(x => `
+          <div class="sb-card">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+              <span class="sb-badge ${x.category==='무료 공개'?'green':'amber'}">${S().esc(x.category)}</span>
+              <span class="sb-badge">${S().esc(x.platform)}</span>
+              ${x.qk ? `<span class="sb-badge blue mono">${S().esc(x.qk)}</span>` : ''}
+            </div>
+            <h3 class="sb-h3" style="margin:4px 0"><a href="${S().esc(x.url)}" target="_blank" rel="noopener">${S().esc(x.title)} ↗</a></h3>
+            <div style="font-size:0.78rem;color:var(--muted);margin-bottom:6px">${S().esc(x.author)} · 확인일 ${S().esc(x.checkedAt || '')}</div>
+            <p style="font-size:0.85rem;margin:0">${S().esc(x.summary)}</p>
+          </div>
+        `).join('')}</div>`;
+      } else {
+        const list = sub.filter(x => !ql || `${x.title} ${x.category} ${x.author} ${(x.topics||[]).join(' ')}`.toLowerCase().includes(ql));
+        html = `<div style="display:grid;gap:8px">${list.slice(0, 80).map(x => `
+          <a class="sb-card-link" href="${S().esc(x.url)}" target="_blank" rel="noopener" style="padding:12px 16px">
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><span class="sb-badge accent">${S().esc(x.category)}</span><span style="font-size:0.78rem;color:var(--muted)">${S().esc(x.platform)} · ${S().esc(x.author)}</span></div>
+            <div style="font-weight:700;font-size:0.92rem">${S().esc(x.title)} ↗</div>
+          </a>
+        `).join('')}</div>`;
+      }
+      root.innerHTML = `
+        <div class="sb-tabs">
+          <button class="sb-tab ${tab==='hw'?'active':''}" data-t="hw">수기답안 샘플 (${hw.length})</button>
+          <button class="sb-tab ${tab==='sub'?'active':''}" data-t="sub">웹 서브노트 (${sub.length})</button>
+        </div>
+        <div class="sb-toolbar">
+          <input id="c12-q" class="sb-input" value="${S().esc(q)}" placeholder="주제·회차·플랫폼 검색..." />
+          ${tab === 'hw' ? `<select id="c12-cat" class="sb-select"><option value="">전체 (${hw.length})</option><option value="무료 공개" ${cat==='무료 공개'?'selected':''}>무료 공개</option><option value="유료 수기 답안집" ${cat==='유료 수기 답안집'?'selected':''}>유료 수기 답안집</option></select>` : ''}
+        </div>
+        ${html}
+      `;
+      root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; draw(); }));
+      root.querySelector('#c12-q').addEventListener('input', e => { q = e.target.value; draw(); });
+      const ci = root.querySelector('#c12-cat'); if (ci) ci.addEventListener('change', e => { cat = e.target.value; draw(); });
+    }
+    draw();
+  }
+
+  // ---- Chapter 13: YouTube (171) & Naver Cafes (15) ----
+  function renderCh13() {
+    const root = document.getElementById('ch-app');
+    const ar = D().archive || {};
+    const yt = ar.YT_LECTURES || [];
+    const cafes = ar.NAVER_CAFES || [];
+    let tab = 'yt', q = S().getQueryParam('q'), limit = 24;
+
+    function draw() {
+      const ql = q.trim().toLowerCase();
+      let html = '';
+      if (tab === 'yt') {
+        const list = yt.filter(v => !ql || `${v[2]} ${v[3]} ${v[6]}`.toLowerCase().includes(ql));
+        html = `
+          <div class="sb-grid-2">
+            ${list.slice(0, limit).map(v => `
+              <a class="sb-card-link" href="${S().esc(v[1])}" target="_blank" rel="noopener">
+                <div style="display:flex;gap:6px;margin-bottom:6px"><span class="sb-badge accent">${S().esc(v[6])}</span><span class="sb-badge mono">${S().esc(v[4])}</span></div>
+                <div style="font-weight:700;font-size:0.92rem;line-height:1.4;margin-bottom:6px">${S().esc(v[2])} ↗</div>
+                <div style="font-size:0.78rem;color:var(--muted)">${S().esc(v[3])}</div>
+              </a>
+            `).join('')}
+          </div>
+          ${list.length > limit ? `<div style="text-align:center;margin-top:16px"><button id="yt-more" class="sb-btn">더 보기 (${limit} / ${list.length})</button></div>` : ''}
+        `;
+      } else {
+        html = `<div class="sb-grid-2">${cafes.map(c => `
+          <a class="sb-card-link" href="${S().esc(c[2])}" target="_blank" rel="noopener">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px"><strong>${S().esc(c[1])} ↗</strong><span class="sb-badge mono">${Number(c[3]).toLocaleString()}명</span></div>
+            <div style="font-size:0.83rem;color:var(--muted)">${S().esc(c[7] || c[6] || '')}</div>
+          </a>
+        `).join('')}</div>`;
+      }
+      root.innerHTML = `
+        <div class="sb-tabs">
+          <button class="sb-tab ${tab==='yt'?'active':''}" data-t="yt">유튜브 무료 강의 (${yt.length})</button>
+          <button class="sb-tab ${tab==='cafe'?'active':''}" data-t="cafe">네이버 수험 카페 (${cafes.length})</button>
+        </div>
+        ${tab === 'yt' ? `<div class="sb-toolbar"><input id="c13-q" class="sb-input" value="${S().esc(q)}" placeholder="강의 제목·채널·분야 검색..." /></div>` : ''}
+        ${html}
+      `;
+      root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; draw(); }));
+      const qi = root.querySelector('#c13-q'); if (qi) qi.addEventListener('input', e => { q = e.target.value; limit = 24; draw(); });
+      const mb = root.querySelector('#yt-more'); if (mb) mb.addEventListener('click', () => { limit += 24; draw(); });
+    }
+    draw();
+  }
+
+  // ---- Chapter 14: Progress, Heatmap & JSON Backup/Restore ----
+  function renderCh14() {
+    const root = document.getElementById('ch-app');
+    const bankProg = S().loadJSON(S().KEYS.BANK, {});
+    const srs = S().loadJSON(S().KEYS.SRS, {});
+    const essays = S().loadJSON(S().KEYS.ESSAYS, []);
+    const iv = S().loadJSON(S().KEYS.INTERVIEW, {});
+    const daily = S().loadJSON(S().KEYS.DAILY, {});
+    const doneBank = Object.values(bankProg).filter(x => x.status === 'done').length;
+    const seenBank = Object.keys(bankProg).length;
+    const ivDone = Object.values(iv).filter(Boolean).length;
+
+    // 56-day heatmap
+    const cells = [];
+    for (let i = 55; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86400000);
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const v = daily[k] || 0;
+      const bg = v === 0 ? 'var(--surface)' : (v < 5 ? 'var(--accent-soft)' : 'var(--accent)');
+      cells.push(`<div title="${k}: ${v}건" style="width:16px;height:16px;border-radius:4px;background:${bg};border:1px solid var(--border-soft)"></div>`);
+    }
+
+    root.innerHTML = `
+      <div class="sb-grid-4" style="margin-bottom:20px">
+        <div class="sb-card"><div class="sb-kpi-label">제141회 필기까지</div><div class="sb-kpi-val" style="color:var(--accent);font-size:1.5rem">${S().dday('2027-01-30')}</div></div>
+        <div class="sb-card"><div class="sb-kpi-label">기출 학습 / 완료</div><div class="sb-kpi-val" style="font-size:1.4rem">${seenBank} / ${doneBank}</div></div>
+        <div class="sb-card"><div class="sb-kpi-label">SRS 암기 카드</div><div class="sb-kpi-val" style="font-size:1.4rem">${Object.keys(srs).length}장</div></div>
+        <div class="sb-card"><div class="sb-kpi-label">면접 체크 · 서술 연습</div><div class="sb-kpi-val" style="font-size:1.4rem">${ivDone} · ${essays.length}</div></div>
+      </div>
+
+      <div class="sb-card" style="margin-bottom:20px">
+        <h3 class="sb-h3" style="margin-top:0">최근 8주 일일 학습 히트맵</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:5px">${cells.join('')}</div>
+      </div>
+
+      <div class="sb-card">
+        <h3 class="sb-h3" style="margin-top:0">학습 데이터 JSON 백업 · 복원</h3>
+        <p style="font-size:0.86rem;color:var(--muted);margin-top:0">기존 v2.x에서 쌓은 학습 기록·노트·암기 카드와 100% 호환됩니다.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+          <button type="button" id="bk-export" class="sb-btn sb-btn-primary">JSON 백업 파일 다운로드</button>
+          <label class="sb-btn" style="cursor:pointer">JSON 복원 파일 선택<input type="file" id="bk-import" accept=".json" style="display:none" /></label>
+        </div>
+      </div>
+    `;
+
+    root.querySelector('#bk-export').addEventListener('click', () => {
+      const payload = { version: 'v3.0', exportedAt: new Date().toISOString(), data: {} };
+      Object.values(S().KEYS).forEach(k => { const v = localStorage.getItem(k); if (v) payload.data[k] = v; });
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'civil_pe_backup_v3.0.json';
+      a.click();
+      S().toast('백업 파일을 다운로드했습니다.');
+    });
+    root.querySelector('#bk-import').addEventListener('change', (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const obj = JSON.parse(rd.result);
+          const src = obj.data || obj;
+          Object.entries(src).forEach(([k, v]) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)));
+          S().toast('백업을 복원했습니다. 새로고침합니다.');
+          setTimeout(() => location.reload(), 600);
+        } catch (_) { S().toast('올바른 JSON 백업 파일이 아닙니다.'); }
+      };
+      rd.readAsText(f);
+    });
+  }
+
+  window.CivilChapters = {
+    '01': renderCh01, '02': renderCh02, '03': renderCh03, '04': renderCh04,
+    '05': renderCh05, '06': renderCh06, '07': renderCh07, '08': renderCh08,
+    '09': renderCh09, '10': renderCh10, '11': renderCh11, '12': renderCh12,
+    '13': renderCh13, '14': renderCh14,
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const ch = document.body.dataset.chapter;
+    if (ch && window.CivilChapters[ch]) {
+      window.CivilChapters[ch]();
+    }
+  });
+})();
