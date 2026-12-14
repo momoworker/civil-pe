@@ -285,7 +285,26 @@
     const terms = ref.GLOSSARY_DB || [];
     let srs = S().loadJSON(S().KEYS.SRS, {});
     let essays = S().loadJSON(S().KEYS.ESSAYS, []);
-    let mode = 'flash', idx = 0, flipped = false, quizScore = 0, quizTotal = 0;
+    const saved = S().loadJSON(S().KEYS.CH04, {});
+    let mode = ['flash', 'quiz', 'essay'].includes(saved.mode) ? saved.mode : 'flash';
+    let idx = Number.isFinite(saved.idx) && saved.idx >= 0 ? saved.idx : 0;
+    let flipped = false;
+    let quizScore = Number.isFinite(saved.quizScore) ? saved.quizScore : 0;
+    let quizTotal = Number.isFinite(saved.quizTotal) ? saved.quizTotal : 0;
+    let draftTitle = typeof saved.draftTitle === 'string' ? saved.draftTitle : '';
+    let draftBody = typeof saved.draftBody === 'string' ? saved.draftBody : '';
+
+    function saveCh04State() {
+      S().saveJSON(S().KEYS.CH04, {
+        mode,
+        idx,
+        quizScore,
+        quizTotal,
+        draftTitle,
+        draftBody,
+        updatedAt: Date.now(),
+      });
+    }
 
     function nextQuiz() {
       const target = terms[Math.floor(Math.random() * terms.length)];
@@ -302,10 +321,17 @@
     function draw() {
       let body = '';
       if (mode === 'flash' && terms.length) {
-        const cur = terms[idx % terms.length];
+        const safeIdx = ((idx % terms.length) + terms.length) % terms.length;
+        idx = safeIdx;
+        const cur = terms[safeIdx];
+        const rec = srs[cur.id];
         body = `
           <div class="sb-card" style="text-align:center;padding:34px 24px">
-            <div style="margin-bottom:10px"><span class="sb-badge accent">${S().esc(cur.category)}</span> <span class="sb-badge mono">${(idx % terms.length) + 1} / ${terms.length}</span></div>
+            <div style="margin-bottom:10px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap">
+              <span class="sb-badge accent">${S().esc(cur.category)}</span>
+              <span class="sb-badge mono">${safeIdx + 1} / ${terms.length}</span>
+              ${rec ? `<span class="sb-badge green">학습 ${rec.count || 1}회</span>` : ''}
+            </div>
             <h2 style="font-size:1.55rem;margin:8px 0">${S().esc(cur.term)}</h2>
             ${cur.en ? `<div class="mono" style="font-size:0.85rem;color:var(--muted);margin-bottom:16px">${S().esc(cur.en)}</div>` : ''}
             ${flipped ? `
@@ -319,14 +345,22 @@
                 <button class="sb-btn sb-btn-primary" data-rate="7">완벽 (7일)</button>
               </div>
             ` : `<button class="sb-btn sb-btn-primary" id="f-flip" style="margin-top:12px">정답 확인</button>`}
+            <div style="display:flex;justify-content:center;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--border-soft);flex-wrap:wrap">
+              <button class="sb-btn" id="f-prev">← 이전 카드</button>
+              <button class="sb-btn" id="f-next">다음 카드 →</button>
+              <button class="sb-btn" id="f-reset">1번으로</button>
+            </div>
           </div>
         `;
       } else if (mode === 'quiz' && quiz) {
         body = `
           <div class="sb-card">
-            <div style="display:flex;justify-content:space-between;margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
               <span class="sb-badge blue">4지선다 용어 퀴즈</span>
-              <span class="mono" style="font-size:0.84rem;font-weight:700">점수: ${quizScore} / ${quizTotal}</span>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="mono" style="font-size:0.84rem;font-weight:700">점수: ${quizScore} / ${quizTotal}</span>
+                ${quizTotal > 0 ? `<button class="sb-btn" id="q-reset" style="padding:4px 10px;font-size:0.78rem">점수 초기화</button>` : ''}
+              </div>
             </div>
             <p style="font-size:1rem;font-weight:600;margin:0 0 16px">${S().esc(quiz.target.definition)}</p>
             <div style="display:grid;gap:8px">
@@ -336,21 +370,23 @@
                   if (o.id === quiz.target.id) style = 'border-color:var(--green);background:var(--green-soft);color:var(--green-text)';
                   else if (i === quiz.picked) style = 'border-color:var(--red);background:var(--red-soft);color:var(--red-text)';
                 }
-                return `<button class="sb-btn" style="justify-content:flex-start;white-space:normal;text-align:left;${style}" data-qopt="${i}">${i + 1}. ${S().esc(o.term)} ${o.en ? `(${S().esc(o.en)})` : ''}</button>`;
+                return `<button class="sb-btn" data-qopt="${i}" style="justify-content:flex-start;text-align:left;${style}">${i + 1}. ${S().esc(o.term)}</button>`;
               }).join('')}
             </div>
-            ${quiz.picked !== null ? `<div style="margin-top:14px"><button class="sb-btn sb-btn-primary" id="q-next">다음 문제 →</button></div>` : ''}
+            ${quiz.picked !== null ? `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:0.85rem;color:var(--muted)">카테고리: ${S().esc(quiz.target.category)}</span><button class="sb-btn sb-btn-primary" id="q-next">다음 문제</button></div>` : ''}
           </div>
         `;
-      } else if (mode === 'essay') {
+      } else {
         body = `
-          <div class="sb-card">
-            <h3 class="sb-h3" style="margin-top:0">22줄 답안지 서술 연습장</h3>
-            <input id="es-title" class="sb-input" style="width:100%;margin-bottom:10px" placeholder="연습 문항 제목 (예: 제140회 2교시 3번 콘크리트 시공이음)" />
-            <textarea id="es-body" class="sb-textarea" style="min-height:220px" placeholder="1. 개요\n2. 원인 및 메커니즘\n3. 시공 대책 및 품질관리\n4. 결론 및 제언"></textarea>
-            <div style="margin-top:10px;display:flex;gap:8px"><button id="es-save" class="sb-btn sb-btn-primary">답안 저장</button></div>
+          <div class="sb-card" style="margin-bottom:16px">
+            <h3 class="sb-h3" style="margin-top:0">나만의 1·2교시 연습 답안 작성</h3>
+            <input class="sb-input" id="es-title" placeholder="문제 제목 (예: 연약지반 압밀촉진공법 비교)" style="width:100%;margin-bottom:10px" value="${S().esc(draftTitle)}" />
+            <textarea class="sb-textarea" id="es-body" placeholder="1. 개요&#10;2. 메커니즘 / 비교표&#10;3. 시공 시 유의사항">${S().esc(draftBody)}</textarea>
+            <div style="display:flex;justify-content:flex-end;margin-top:10px">
+              <button class="sb-btn sb-btn-primary" id="es-save">내 답안 저장</button>
+            </div>
           </div>
-          ${essays.length ? `<h3 class="sb-h3">저장된 연습 답안 (${essays.length})</h3><div style="display:grid;gap:10px">${essays.map(e => `<div class="sb-card"><strong>${S().esc(e.title)}</strong><div style="font-size:0.78rem;color:var(--muted);margin:4px 0">${new Date(e.at).toLocaleDateString('ko-KR')}</div><pre style="white-space:pre-wrap;font-family:inherit;font-size:0.86rem;margin:6px 0 0">${S().esc(e.body)}</pre></div>`).join('')}</div>` : ''}
+          ${essays.length ? `<div style="display:grid;gap:12px">${essays.map(e => `<div class="sb-card"><strong>${S().esc(e.title)}</strong><div style="font-size:0.78rem;color:var(--muted);margin:4px 0">${new Date(e.at).toLocaleDateString('ko-KR')}</div><pre style="white-space:pre-wrap;font-family:inherit;font-size:0.86rem;margin:6px 0 0">${S().esc(e.body)}</pre></div>`).join('')}</div>` : ''}
         `;
       }
 
@@ -362,15 +398,28 @@
         </div>
         ${body}
       `;
-      root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { mode = b.dataset.m; draw(); }));
+      root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => {
+        mode = b.dataset.m;
+        saveCh04State();
+        draw();
+      }));
       const flipBtn = root.querySelector('#f-flip');
       if (flipBtn) flipBtn.addEventListener('click', () => { flipped = true; draw(); });
+      const prevBtn = root.querySelector('#f-prev');
+      if (prevBtn) prevBtn.addEventListener('click', () => { idx = (idx - 1 + terms.length) % terms.length; flipped = false; saveCh04State(); draw(); });
+      const nextBtn = root.querySelector('#f-next');
+      if (nextBtn) nextBtn.addEventListener('click', () => { idx = (idx + 1) % terms.length; flipped = false; saveCh04State(); draw(); });
+      const resetBtn = root.querySelector('#f-reset');
+      if (resetBtn) resetBtn.addEventListener('click', () => { idx = 0; flipped = false; saveCh04State(); draw(); });
       root.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => {
         const cur = terms[idx % terms.length];
         srs[cur.id] = { due: Date.now() + parseInt(b.dataset.rate, 10) * 86400000, count: ((srs[cur.id] && srs[cur.id].count) || 0) + 1 };
         S().saveJSON(S().KEYS.SRS, srs);
         S().bumpDaily(1);
-        idx++; flipped = false; draw();
+        idx = (idx + 1) % terms.length;
+        flipped = false;
+        saveCh04State();
+        draw();
       }));
       root.querySelectorAll('[data-qopt]').forEach(b => b.addEventListener('click', () => {
         if (quiz.picked !== null) return;
@@ -378,24 +427,33 @@
         quiz.picked = i; quizTotal++;
         if (quiz.opts[i].id === quiz.target.id) quizScore++;
         S().bumpDaily(1);
+        saveCh04State();
         draw();
       }));
       const qn = root.querySelector('#q-next');
       if (qn) qn.addEventListener('click', () => { quiz = nextQuiz(); draw(); });
+      const qr = root.querySelector('#q-reset');
+      if (qr) qr.addEventListener('click', () => { quizScore = 0; quizTotal = 0; saveCh04State(); draw(); });
+      const esTitleEl = root.querySelector('#es-title');
+      const esBodyEl = root.querySelector('#es-body');
+      if (esTitleEl) esTitleEl.addEventListener('input', () => { draftTitle = esTitleEl.value; saveCh04State(); });
+      if (esBodyEl) esBodyEl.addEventListener('input', () => { draftBody = esBodyEl.value; saveCh04State(); });
       const es = root.querySelector('#es-save');
       if (es) es.addEventListener('click', () => {
-        const t = root.querySelector('#es-title').value.trim(), b = root.querySelector('#es-body').value.trim();
+        const t = esTitleEl.value.trim(), b = esBodyEl.value.trim();
         if (!t || !b) return S().toast('제목과 답안을 입력해 주세요.');
         essays.unshift({ id: Date.now(), title: t, body: b, at: Date.now() });
         S().saveJSON(S().KEYS.ESSAYS, essays);
         S().bumpDaily(2);
+        draftTitle = '';
+        draftBody = '';
+        saveCh04State();
         S().toast('연습 답안이 저장되었습니다.');
         draw();
       });
     }
     draw();
   }
-
   // ---- Chapter 05: 22-Line Answer Sheet & 100-Min Strategy ----
   function renderCh05() {
     const root = document.getElementById('ch-app');
@@ -1331,12 +1389,12 @@
     });
 
     root.querySelector('#bk-export').addEventListener('click', () => {
-      const payload = { version: 'v3.7', exportedAt: new Date().toISOString(), data: {} };
+      const payload = { version: 'v3.8', exportedAt: new Date().toISOString(), data: {} };
       Object.values(S().KEYS).forEach(k => { const v = localStorage.getItem(k); if (v) payload.data[k] = v; });
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_backup_v3.7.json';
+      a.download = 'civil_pe_backup_v3.8.json';
       a.click();
       S().toast('학습 기록 백업 파일을 다운로드했습니다.');
     });
@@ -1378,7 +1436,7 @@
       const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_screenshots_v3.7.json';
+      a.download = 'civil_pe_screenshots_v3.8.json';
       a.click();
       S().toast(`스샷 ${bundle.shots.length}장을 백업했습니다.`);
     });

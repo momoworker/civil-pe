@@ -44,6 +44,7 @@
     INTERVIEW: 'civil_pe_interview_v1',
     NOTES: 'civil_pe_user_notes_v1',
     GIST: 'civil_pe_gist_cfg_v1',
+    CH04: 'civil_pe_ch04_v1',
   };
 
   function esc(s) {
