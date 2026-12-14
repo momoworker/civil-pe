@@ -731,56 +731,357 @@
     draw();
   }
 
-  // ---- Chapter 12: Handwritten (41) & Web Subnotes (188) ----
+  // ---- Chapter 12: Handwritten (41), Web Subnotes (188) & Local Screenshot Archive ----
   function renderCh12() {
     const root = document.getElementById('ch-app');
     const ar = D().archive || {};
     const hw = ar.HANDWRITTEN_SAMPLES || [];
     const sub = ar.SUBNOTES_INDEX || [];
-    let tab = 'hw', q = S().getQueryParam('q'), cat = '';
+    const Shots = window.CivilShots;
+    let tab = 'hw', q = S().getQueryParam('q'), cat = '', onlyWithShots = false, subLimit = 80;
+    let pasteTargetKey = '';
+    let allShots = [];
+    let customCards = [];
+
+    function shotsByKey() {
+      const map = {};
+      allShots.forEach(s => {
+        if (!map[s.itemKey]) map[s.itemKey] = [];
+        map[s.itemKey].push(s);
+      });
+      return map;
+    }
+
+    async function reloadShots() {
+      if (!Shots) return;
+      try {
+        [allShots, customCards] = await Promise.all([Shots.getAllShots(), Shots.getCustomCards()]);
+      } catch (_) {}
+      draw();
+    }
+
+    function copyText(txt, label) {
+      if (!txt) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => S().toast(`${label} 복사됨: ${txt}`));
+      } else {
+        S().toast(`${label}: ${txt}`);
+      }
+    }
+
+    function shotBlockHtml(itemKey, byKey, extraCopyText, extraCopyLabel, isCustom, customId) {
+      const list = byKey[itemKey] || [];
+      const isPasteActive = pasteTargetKey === itemKey;
+      const thumbs = list.length ? `
+        <div class="sb-shot-strip">
+          ${list.map((sh, i) => `
+            <div class="sb-shot-thumb" data-open-key="${S().esc(itemKey)}" data-open-idx="${i}" title="클릭하여 크게 보기">
+              <img src="${sh.dataUrl}" alt="${S().esc(sh.name)}" loading="lazy" />
+              <button type="button" class="sb-shot-del" data-del-shot="${S().esc(sh.id)}" aria-label="스샷 삭제">✕</button>
+            </div>
+          `).join('')}
+        </div>
+      ` : '';
+      return `
+        ${thumbs}
+        <div class="sb-shot-actions">
+          <label class="sb-shot-btn" title="갤러리·파일에서 스샷 여러 장 첨부">
+            + 스샷 첨부${list.length ? ` (${list.length})` : ''}
+            <input type="file" accept="image/*" multiple data-upload-key="${S().esc(itemKey)}" style="display:none" />
+          </label>
+          <button type="button" class="sb-shot-btn ${isPasteActive ? 'active' : ''}" data-paste-key="${S().esc(itemKey)}" title="버튼을 누른 뒤 Ctrl+V로 캡처 이미지를 바로 붙입니다">
+            ${isPasteActive ? 'Ctrl+V 대기 중' : 'Ctrl+V 붙이기'}
+          </button>
+          ${extraCopyText ? `<button type="button" class="sb-shot-btn" data-copy-val="${S().esc(extraCopyText)}" data-copy-lbl="${S().esc(extraCopyLabel)}">${S().esc(extraCopyLabel)} 복사</button>` : ''}
+          ${isCustom ? `<button type="button" class="sb-shot-btn" data-del-custom="${S().esc(customId)}" style="margin-left:auto;color:var(--red-text)">카드 삭제</button>` : ''}
+        </div>
+      `;
+    }
 
     function draw() {
       const ql = q.trim().toLowerCase();
+      const byKey = shotsByKey();
+      const totalSavedCount = allShots.length;
       let html = '';
+
       if (tab === 'hw') {
-        const list = hw.filter(x => (!cat || x.category === cat) && (!ql || `${x.title} ${x.author} ${x.platform} ${x.summary} ${x.qk||''}`.toLowerCase().includes(ql)));
-        html = `<div class="sb-grid-2">${list.map(x => `
-          <div class="sb-card">
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
-              <span class="sb-badge ${x.category==='무료 공개'?'green':'amber'}">${S().esc(x.category)}</span>
-              <span class="sb-badge">${S().esc(x.platform)}</span>
-              ${x.qk ? `<span class="sb-badge blue mono">${S().esc(x.qk)}</span>` : ''}
+        const list = hw.map((x, idx) => ({ x, key: 'hw:' + (x.id || idx) })).filter(({ x, key }) => {
+          if (cat && x.category !== cat) return false;
+          if (onlyWithShots && !(byKey[key] && byKey[key].length)) return false;
+          if (ql && !`${x.title} ${x.author} ${x.platform} ${x.summary} ${x.qk||''}`.toLowerCase().includes(ql)) return false;
+          return true;
+        });
+        html = `<div class="sb-grid-2">${list.map(({ x, key }) => {
+          const handleMatch = String(x.author || '').match(/@[A-Za-z0-9_.-]+/);
+          const copyVal = handleMatch ? handleMatch[0] : (x.url || '');
+          const copyLbl = handleMatch ? '계정' : '링크';
+          return `
+            <div class="sb-card" data-drop-key="${S().esc(key)}">
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+                <span class="sb-badge ${x.category==='무료 공개'?'green':'amber'}">${S().esc(x.category)}</span>
+                <span class="sb-badge">${S().esc(x.platform)}</span>
+                ${x.qk ? `<span class="sb-badge blue mono">${S().esc(x.qk)}</span>` : ''}
+                ${(byKey[key] && byKey[key].length) ? `<span class="sb-badge accent">스샷 ${byKey[key].length}장</span>` : ''}
+              </div>
+              <h3 class="sb-h3" style="margin:4px 0"><a href="${S().esc(x.url)}" target="_blank" rel="noopener">${S().esc(x.title)} ↗</a></h3>
+              <div style="font-size:0.78rem;color:var(--muted);margin-bottom:6px">${S().esc(x.author)} · 확인일 ${S().esc(x.checkedAt || '')}</div>
+              <p style="font-size:0.85rem;margin:0">${S().esc(x.summary)}</p>
+              ${shotBlockHtml(key, byKey, copyVal, copyLbl, false, '')}
             </div>
-            <h3 class="sb-h3" style="margin:4px 0"><a href="${S().esc(x.url)}" target="_blank" rel="noopener">${S().esc(x.title)} ↗</a></h3>
-            <div style="font-size:0.78rem;color:var(--muted);margin-bottom:6px">${S().esc(x.author)} · 확인일 ${S().esc(x.checkedAt || '')}</div>
-            <p style="font-size:0.85rem;margin:0">${S().esc(x.summary)}</p>
+          `;
+        }).join('') || '<div class="sb-callout">조건에 맞는 수기답안이 없습니다.</div>'}</div>`;
+      } else if (tab === 'sub') {
+        const list = sub.map((x, idx) => ({ x, key: 'sub:' + (x.id || x.url || idx) })).filter(({ x, key }) => {
+          if (onlyWithShots && !(byKey[key] && byKey[key].length)) return false;
+          if (ql && !`${x.title} ${x.category} ${x.author} ${x.platform} ${(x.topics||[]).join(' ')}`.toLowerCase().includes(ql)) return false;
+          return true;
+        });
+        html = `
+          <div style="display:grid;gap:10px">
+            ${list.slice(0, subLimit).map(({ x, key }) => `
+              <div class="sb-card" style="padding:14px 16px" data-drop-key="${S().esc(key)}">
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:5px">
+                  <span class="sb-badge accent">${S().esc(x.category)}</span>
+                  <span style="font-size:0.78rem;color:var(--muted)">${S().esc(x.platform)} · ${S().esc(x.author)}</span>
+                  ${(byKey[key] && byKey[key].length) ? `<span class="sb-badge green">스샷 ${byKey[key].length}장</span>` : ''}
+                </div>
+                <div style="font-weight:700;font-size:0.93rem"><a href="${S().esc(x.url)}" target="_blank" rel="noopener">${S().esc(x.title)} ↗</a></div>
+                ${shotBlockHtml(key, byKey, x.url || '', '링크', false, '')}
+              </div>
+            `).join('') || '<div class="sb-callout">조건에 맞는 웹 서브노트가 없습니다.</div>'}
           </div>
-        `).join('')}</div>`;
-      } else {
-        const list = sub.filter(x => !ql || `${x.title} ${x.category} ${x.author} ${(x.topics||[]).join(' ')}`.toLowerCase().includes(ql));
-        html = `<div style="display:grid;gap:8px">${list.slice(0, 80).map(x => `
-          <a class="sb-card-link" href="${S().esc(x.url)}" target="_blank" rel="noopener" style="padding:12px 16px">
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><span class="sb-badge accent">${S().esc(x.category)}</span><span style="font-size:0.78rem;color:var(--muted)">${S().esc(x.platform)} · ${S().esc(x.author)}</span></div>
-            <div style="font-weight:700;font-size:0.92rem">${S().esc(x.title)} ↗</div>
-          </a>
-        `).join('')}</div>`;
+          ${list.length > subLimit ? `<div style="text-align:center;margin-top:16px"><button id="sub-more" class="sb-btn">더 보기 (${subLimit} / ${list.length})</button></div>` : ''}
+        `;
+      } else if (tab === 'vault') {
+        // Show all custom cards + all built-in hw/sub items that have attached screenshots
+        const items = [];
+        customCards.forEach(c => {
+          const key = 'custom:' + c.id;
+          items.push({ key, title: c.title, badge: c.category, platform: c.platform, author: c.author, url: c.url, summary: c.summary, isCustom: true, customId: c.id });
+        });
+        hw.forEach((x, idx) => {
+          const key = 'hw:' + (x.id || idx);
+          if (byKey[key] && byKey[key].length) {
+            items.push({ key, title: x.title, badge: '수기답안', platform: x.platform, author: x.author, url: x.url, summary: x.summary, isCustom: false, customId: '' });
+          }
+        });
+        sub.forEach((x, idx) => {
+          const key = 'sub:' + (x.id || x.url || idx);
+          if (byKey[key] && byKey[key].length) {
+            items.push({ key, title: x.title, badge: '웹 서브노트', platform: x.platform, author: x.author, url: x.url, summary: (x.topics || []).join(', '), isCustom: false, customId: '' });
+          }
+        });
+        const filtered = items.filter(it => !ql || `${it.title} ${it.badge} ${it.platform} ${it.author} ${it.summary}`.toLowerCase().includes(ql));
+        html = filtered.length ? `
+          <div class="sb-grid-2">
+            ${filtered.map(it => `
+              <div class="sb-card" data-drop-key="${S().esc(it.key)}">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+                  <span class="sb-badge accent">${S().esc(it.badge)}</span>
+                  <span class="sb-badge">${S().esc(it.platform)}</span>
+                  <span class="sb-badge green">스샷 ${(byKey[it.key] || []).length}장</span>
+                </div>
+                <h3 class="sb-h3" style="margin:4px 0">${it.url ? `<a href="${S().esc(it.url)}" target="_blank" rel="noopener">${S().esc(it.title)} ↗</a>` : S().esc(it.title)}</h3>
+                ${it.author ? `<div style="font-size:0.78rem;color:var(--muted);margin-bottom:4px">${S().esc(it.author)}</div>` : ''}
+                ${it.summary ? `<p style="font-size:0.84rem;color:var(--text-2);margin:0">${S().esc(it.summary)}</p>` : ''}
+                ${shotBlockHtml(it.key, byKey, it.url || it.author || '', it.url ? '링크' : '출처', it.isCustom, it.customId)}
+              </div>
+            `).join('')}
+          </div>
+        ` : `
+          <div class="sb-card" style="text-align:center;padding:30px 20px">
+            <div style="font-weight:700;font-size:0.98rem;margin-bottom:6px">아직 보관된 스샷이 없습니다.</div>
+            <p style="font-size:0.86rem;color:var(--muted);margin:0 0 14px">수기답안(41)·웹 서브노트(188) 카드에서 <strong>+ 스샷 첨부</strong>나 <strong>Ctrl+V</strong>로 이미지를 붙이거나, 우측 상단 <strong>+ 새 스샷 자료</strong>로 직접 추가해 보세요.</p>
+          </div>
+        `;
+      } else if (tab === 'add') {
+        html = `
+          <div class="sb-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
+              <h3 class="sb-h3" style="margin:0">새 스샷 자료 추가 (내 기기 보관함)</h3>
+              <button type="button" id="cs-cancel" class="sb-btn" style="min-height:34px;padding:4px 12px;font-size:0.8rem">목록으로</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <input id="cs-title" class="sb-input" placeholder="제목 (예: 제140회 흙막이 수기답안 인스타 캡처)" />
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input id="cs-cat" class="sb-input" placeholder="분류 (예: 토공·흙막이, 콘크리트, 기초)" />
+                <input id="cs-plat" class="sb-input" placeholder="출처 (예: Instagram, Threads, 카페, 교재)" />
+              </div>
+              <input id="cs-url" class="sb-input" placeholder="원본 링크 또는 @계정명 (선택)" />
+              <textarea id="cs-sum" class="sb-textarea" style="min-height:80px" placeholder="핵심 포인트 메모 (선택)"></textarea>
+              <div>
+                <label class="sb-btn" style="cursor:pointer">
+                  스샷 이미지 선택 (여러 장 가능)
+                  <input type="file" id="cs-files" accept="image/*" multiple style="display:none" />
+                </label>
+                <span id="cs-file-cnt" style="font-size:0.82rem;color:var(--muted);margin-left:8px">선택된 파일 없음</span>
+              </div>
+              <div><button type="button" id="cs-save" class="sb-btn sb-btn-primary">보관함에 저장</button></div>
+            </div>
+          </div>
+        `;
       }
+
       root.innerHTML = `
-        <div class="sb-tabs">
-          <button class="sb-tab ${tab==='hw'?'active':''}" data-t="hw">수기답안 샘플 (${hw.length})</button>
-          <button class="sb-tab ${tab==='sub'?'active':''}" data-t="sub">웹 서브노트 (${sub.length})</button>
+        <div class="sb-tabs-row">
+          <div class="sb-tabs" role="tablist">
+            <button class="sb-tab ${tab==='hw'?'active':''}" data-t="hw">수기답안 샘플 (${hw.length})</button>
+            <button class="sb-tab ${tab==='sub'?'active':''}" data-t="sub">웹 서브노트 (${sub.length})</button>
+            <button class="sb-tab ${tab==='vault'?'active':''}" data-t="vault">내 스샷 보관함 (${totalSavedCount})</button>
+          </div>
+          <button type="button" id="c12-add-btn" class="sb-btn ${tab==='add'?'sb-btn-primary':''}">+ 새 스샷 자료</button>
         </div>
-        <div class="sb-toolbar">
-          <input id="c12-q" class="sb-input" value="${S().esc(q)}" placeholder="주제·회차·플랫폼 검색..." />
-          ${tab === 'hw' ? `<select id="c12-cat" class="sb-select"><option value="">전체 (${hw.length})</option><option value="무료 공개" ${cat==='무료 공개'?'selected':''}>무료 공개</option><option value="유료 수기 답안집" ${cat==='유료 수기 답안집'?'selected':''}>유료 수기 답안집</option></select>` : ''}
-        </div>
+        ${tab !== 'add' ? `
+          <div class="sb-toolbar">
+            <input id="c12-q" class="sb-input" value="${S().esc(q)}" placeholder="주제·회차·플랫폼·작성자 검색..." />
+            ${tab === 'hw' ? `<select id="c12-cat" class="sb-select"><option value="">전체 (${hw.length})</option><option value="무료 공개" ${cat==='무료 공개'?'selected':''}>무료 공개</option><option value="유료 수기 답안집" ${cat==='유료 수기 답안집'?'selected':''}>유료 수기 답안집</option></select>` : ''}
+            ${tab !== 'vault' ? `<button type="button" id="c12-only-shots" class="sb-btn ${onlyWithShots?'sb-btn-primary':''}">스샷 첨부됨만</button>` : ''}
+          </div>
+        ` : ''}
         ${html}
       `;
+
+      // Bind tabs & toolbar
       root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; draw(); }));
-      root.querySelector('#c12-q').addEventListener('input', e => { q = e.target.value; draw(); });
+      root.querySelector('#c12-add-btn').addEventListener('click', () => { tab = (tab === 'add' ? 'vault' : 'add'); draw(); });
+      const qi = root.querySelector('#c12-q'); if (qi) qi.addEventListener('input', e => { q = e.target.value; draw(); });
       const ci = root.querySelector('#c12-cat'); if (ci) ci.addEventListener('change', e => { cat = e.target.value; draw(); });
+      const osBtn = root.querySelector('#c12-only-shots'); if (osBtn) osBtn.addEventListener('click', () => { onlyWithShots = !onlyWithShots; draw(); });
+      const sm = root.querySelector('#sub-more'); if (sm) sm.addEventListener('click', () => { subLimit += 80; draw(); });
+
+      // Upload files per card
+      root.querySelectorAll('[data-upload-key]').forEach(inp => {
+        inp.addEventListener('change', async (e) => {
+          if (!Shots || !e.target.files.length) return;
+          const added = await Shots.addFiles(inp.dataset.uploadKey, e.target.files);
+          if (added.length) {
+            S().bumpDaily(1);
+            S().toast(`스샷 ${added.length}장을 보관함에 저장했습니다.`);
+            reloadShots();
+          }
+        });
+      });
+
+      // Drag & drop onto cards
+      root.querySelectorAll('[data-drop-key]').forEach(card => {
+        card.addEventListener('dragover', (e) => { e.preventDefault(); card.classList.add('sb-drop-over'); });
+        card.addEventListener('dragleave', () => card.classList.remove('sb-drop-over'));
+        card.addEventListener('drop', async (e) => {
+          e.preventDefault();
+          card.classList.remove('sb-drop-over');
+          if (!Shots || !e.dataTransfer || !e.dataTransfer.files.length) return;
+          const added = await Shots.addFiles(card.dataset.dropKey, e.dataTransfer.files);
+          if (added.length) {
+            S().bumpDaily(1);
+            S().toast(`스샷 ${added.length}장을 저장했습니다.`);
+            reloadShots();
+          }
+        });
+      });
+
+      // Paste target toggle
+      root.querySelectorAll('[data-paste-key]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.dataset.pasteKey;
+          pasteTargetKey = (pasteTargetKey === k) ? '' : k;
+          if (pasteTargetKey) S().toast('지금 Ctrl+V를 누르면 캡처한 스샷이 이 카드에 바로 저장됩니다.');
+          draw();
+        });
+      });
+
+      // Copy handle / URL
+      root.querySelectorAll('[data-copy-val]').forEach(btn => {
+        btn.addEventListener('click', () => copyText(btn.dataset.copyVal, btn.dataset.copyLbl || '텍스트'));
+      });
+
+      // Open lightbox
+      root.querySelectorAll('[data-open-key]').forEach(el => {
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('[data-del-shot]')) return;
+          const k = el.dataset.openKey;
+          const i = parseInt(el.dataset.openIdx, 10) || 0;
+          const list = [...(byKey[k] || [])];
+          if (Shots && list.length) {
+            Shots.openLightbox(list, i, () => reloadShots());
+          }
+        });
+      });
+
+      // Delete individual shot
+      root.querySelectorAll('[data-del-shot]').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          if (!Shots) return;
+          await Shots.deleteShot(btn.dataset.delShot);
+          S().toast('스샷을 삭제했습니다.');
+          reloadShots();
+        });
+      });
+
+      // Delete custom card
+      root.querySelectorAll('[data-del-custom]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!Shots) return;
+          await Shots.deleteCustomCard(btn.dataset.delCustom);
+          S().toast('사용자 스샷 카드를 삭제했습니다.');
+          reloadShots();
+        });
+      });
+
+      // Add custom card form
+      const csCancel = root.querySelector('#cs-cancel');
+      if (csCancel) csCancel.addEventListener('click', () => { tab = 'vault'; draw(); });
+      const csFiles = root.querySelector('#cs-files');
+      if (csFiles) csFiles.addEventListener('change', () => {
+        const cnt = csFiles.files ? csFiles.files.length : 0;
+        const lbl = root.querySelector('#cs-file-cnt');
+        if (lbl) lbl.textContent = cnt ? `${cnt}장 선택됨` : '선택된 파일 없음';
+      });
+      const csSave = root.querySelector('#cs-save');
+      if (csSave) csSave.addEventListener('click', async () => {
+        const title = root.querySelector('#cs-title').value.trim();
+        if (!title) return S().toast('제목을 입력해 주세요.');
+        const rec = await Shots.addCustomCard({
+          title,
+          category: root.querySelector('#cs-cat').value.trim() || '내 스샷 자료',
+          platform: root.querySelector('#cs-plat').value.trim() || '직접 캡처',
+          url: root.querySelector('#cs-url').value.trim(),
+          summary: root.querySelector('#cs-sum').value.trim(),
+        });
+        const fInput = root.querySelector('#cs-files');
+        if (fInput && fInput.files && fInput.files.length) {
+          await Shots.addFiles('custom:' + rec.id, fInput.files);
+        }
+        S().bumpDaily(1);
+        S().toast('새 스샷 자료를 보관함에 저장했습니다.');
+        tab = 'vault';
+        reloadShots();
+      });
     }
-    draw();
+
+    // Global Ctrl+V clipboard image paste listener for Chapter 12
+    document.addEventListener('paste', async (e) => {
+      if (!Shots || !pasteTargetKey) return;
+      const items = (e.clipboardData && e.clipboardData.items) || [];
+      const imgs = [];
+      for (const it of items) {
+        if (it.type && it.type.startsWith('image/')) {
+          const f = it.getAsFile();
+          if (f) imgs.push(f);
+        }
+      }
+      if (!imgs.length) return;
+      e.preventDefault();
+      const added = await Shots.addFiles(pasteTargetKey, imgs);
+      if (added.length) {
+        S().bumpDaily(1);
+        S().toast(`클립보드 스샷 ${added.length}장을 저장했습니다.`);
+        pasteTargetKey = '';
+        reloadShots();
+      }
+    });
+
+    reloadShots();
   }
 
   // ---- Chapter 13: YouTube (171) & Naver Cafes (15) ----
@@ -831,9 +1132,10 @@
     draw();
   }
 
-  // ---- Chapter 14: Progress, Heatmap & JSON Backup/Restore ----
+  // ---- Chapter 14: Progress, Heatmap & JSON Backup/Restore (+ Screenshot Vault) ----
   function renderCh14() {
     const root = document.getElementById('ch-app');
+    const Shots = window.CivilShots;
     const bankProg = S().loadJSON(S().KEYS.BANK, {});
     const srs = S().loadJSON(S().KEYS.SRS, {});
     const essays = S().loadJSON(S().KEYS.ESSAYS, []);
@@ -866,7 +1168,7 @@
         <div style="display:flex;flex-wrap:wrap;gap:5px">${cells.join('')}</div>
       </div>
 
-      <div class="sb-card">
+      <div class="sb-card" style="margin-bottom:20px">
         <h3 class="sb-h3" style="margin-top:0">학습 데이터 JSON 백업 · 복원</h3>
         <p style="font-size:0.86rem;color:var(--muted);margin-top:0">이 기기에 저장된 학습 진도·노트·암기 기록을 파일로 내려받거나 다른 기기에서 복원할 수 있습니다.</p>
         <div style="display:flex;flex-wrap:wrap;gap:10px">
@@ -874,17 +1176,29 @@
           <label class="sb-btn" style="cursor:pointer">JSON 복원 파일 선택<input type="file" id="bk-import" accept=".json" style="display:none" /></label>
         </div>
       </div>
+
+      <div class="sb-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+          <h3 class="sb-h3" style="margin:0">수기답안·서브노트 스샷 보관함 백업 · 복원</h3>
+          <span id="bk-shots-stat" class="sb-badge accent mono">확인 중...</span>
+        </div>
+        <p style="font-size:0.86rem;color:var(--muted);margin-top:0">12장에 첨부한 스샷 이미지와 직접 추가한 카드를 한 파일로 묶어 다른 기기(PC↔모바일)로 옮길 수 있습니다.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+          <button type="button" id="bk-shots-export" class="sb-btn sb-btn-primary">스샷 보관함 백업 다운로드</button>
+          <label class="sb-btn" style="cursor:pointer">스샷 보관함 복원 파일 선택<input type="file" id="bk-shots-import" accept=".json" style="display:none" /></label>
+        </div>
+      </div>
     `;
 
     root.querySelector('#bk-export').addEventListener('click', () => {
-      const payload = { version: 'v3.2', exportedAt: new Date().toISOString(), data: {} };
+      const payload = { version: 'v3.3', exportedAt: new Date().toISOString(), data: {} };
       Object.values(S().KEYS).forEach(k => { const v = localStorage.getItem(k); if (v) payload.data[k] = v; });
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_backup_v3.2.json';
+      a.download = 'civil_pe_backup_v3.3.json';
       a.click();
-      S().toast('백업 파일을 다운로드했습니다.');
+      S().toast('학습 기록 백업 파일을 다운로드했습니다.');
     });
     root.querySelector('#bk-import').addEventListener('change', (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -897,6 +1211,48 @@
           S().toast('백업을 복원했습니다. 새로고침합니다.');
           setTimeout(() => location.reload(), 600);
         } catch (_) { S().toast('올바른 JSON 백업 파일이 아닙니다.'); }
+      };
+      rd.readAsText(f);
+    });
+
+    // Screenshot vault stats & backup/restore
+    async function refreshShotStat() {
+      const badge = root.querySelector('#bk-shots-stat');
+      if (!Shots || !badge) return;
+      try {
+        const list = await Shots.getAllShots();
+        const bytes = list.reduce((acc, s) => acc + (s.size || 0), 0);
+        const mb = (bytes / (1024 * 1024)).toFixed(2);
+        badge.textContent = `${list.length.toLocaleString()}장 · ${mb} MB`;
+      } catch (_) {
+        badge.textContent = '0장';
+      }
+    }
+    refreshShotStat();
+
+    root.querySelector('#bk-shots-export').addEventListener('click', async () => {
+      if (!Shots) return;
+      const bundle = await Shots.exportAll();
+      if (!bundle.shots.length && !bundle.customCards.length) {
+        return S().toast('백업할 스샷이 아직 없습니다.');
+      }
+      const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'civil_pe_screenshots_v3.3.json';
+      a.click();
+      S().toast(`스샷 ${bundle.shots.length}장을 백업했습니다.`);
+    });
+    root.querySelector('#bk-shots-import').addEventListener('change', (e) => {
+      const f = e.target.files[0]; if (!f || !Shots) return;
+      const rd = new FileReader();
+      rd.onload = async () => {
+        try {
+          const obj = JSON.parse(rd.result);
+          const res = await Shots.importAll(obj);
+          S().toast(`스샷 ${res.shots}장, 사용자 카드 ${res.customCards}건을 복원했습니다.`);
+          refreshShotStat();
+        } catch (_) { S().toast('올바른 스샷 백업 파일이 아닙니다.'); }
       };
       rd.readAsText(f);
     });
