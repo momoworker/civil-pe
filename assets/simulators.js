@@ -123,7 +123,7 @@
             <div class="sb-slider-row"><label><span>단위중량 γ</span><span class="mono" id="ep-gamma">${st.gamma} kN/m³</span></label><input type="range" min="15" max="22" step="0.5" value="${st.gamma}" data-k="gamma" /></div>
             <div class="sb-slider-row"><label><span>옹벽 높이 H</span><span class="mono" id="ep-H">${st.H.toFixed(1)} m</span></label><input type="range" min="2" max="10" step="0.5" value="${st.H}" data-k="H" /></div>
             <div class="sb-slider-row"><label><span>상재하중 q</span><span class="mono" id="ep-q">${st.q} kN/m²</span></label><input type="range" min="0" max="30" step="2" value="${st.q}" data-k="q" /></div>
-            <div class="sb-slider-row"><label><span>저판 폭 B</span><span class="mono" id="ep-B">${st.B.toFixed(1)} m</span></label><input type="range" min="1.5" max="7" step="0.2" value="${st.B}" data-k="B" /></div>
+            <div class="sb-slider-row"><label><span>저판 폭 B</span><span class="mono" id="ep-B">${st.B.toFixed(1)} m</span></label><input type="range" min="1.6" max="7.0" step="0.1" value="${st.B}" data-k="B" /></div>
           </div>
           <div>
             <div class="sb-sim-view" id="ep-svg"></div>

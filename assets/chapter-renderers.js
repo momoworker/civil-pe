@@ -1,13 +1,28 @@
 /* ==========================================================================
-   CivilBook v3.0 — Chapter Interactive Renderers (chapter-renderers.js)
-   Modular renderers for Chapters 01 ~ 14, preserving 100% of v2.24 datasets
-   and localStorage keys while adopting the clean SiteBook reading experience.
+   CivilBook v3.2 — Chapter Interactive Renderers (chapter-renderers.js)
+   Modular renderers for Chapters 01 ~ 14 with Korean SVG titles, math formatting,
+   comma-formatted numbers, clean schedule/pass-rate tables, and separated actions.
    ========================================================================== */
 (function () {
   'use strict';
 
   const S = () => window.CivilShell;
   const D = () => window.__CIVIL_DATA || {};
+
+  const SVG_TITLES = {
+    liquefaction: '액상화(Liquefaction) 발생 메커니즘',
+    mass_concrete: '매스콘크리트 온도균열 제어 단면',
+    natm: 'NATM 터널 지보공 및 계측 단면',
+    pbd: '연약지반 PBD(연직배수) 압밀 공법',
+    fcm: 'FCM(캔틸레버) 교량 가설 공법',
+    safety: '건설현장 추락·붕괴 안전관리 핵심',
+    reinforced_wall: '보강토 옹벽 구조 및 배수 단면',
+    buoyancy: '지하구조물 부력(양압력) 방지 대책',
+    piping: '흙막이 굴착 보일링·파이핑 메커니즘',
+    earth_retaining: '흙막이 가시설(CIP·SCW·SLW) 단면',
+    negative_friction: '말뚝 부마찰력(Negative Skin Friction)',
+    bridge_bearing: '교량 받침(탄성·포트·면진) 구조',
+  };
 
   // ---- Chapter 01: Core Concepts, Subcat Answers, SVG Diagrams & Personal Notes ----
   function renderCh01() {
@@ -32,7 +47,7 @@
               ${n.tag ? `<span class="sb-badge blue">${S().esc(n.tag)}</span>` : ''}
             </div>
             <h3 class="sb-h3" style="margin-top:4px">${S().esc(n.title)}</h3>
-            ${n.summary ? `<p style="font-size:0.86rem;color:var(--muted);margin:0 0 10px">${S().esc(n.summary)}</p>` : ''}
+            ${n.summary ? `<p style="font-size:0.86rem;color:var(--muted);margin:0 0 10px">${S().renderMathText(n.summary)}</p>` : ''}
             <div style="font-size:0.9rem">${S().mdToHtml(n.content || '')}</div>
           </article>
         `).join('') || '<div class="sb-callout">일치하는 핵심 개념이 없습니다.</div>'}</div>`;
@@ -41,26 +56,29 @@
         bodyHtml = `<div class="sb-grid-2">${list.map(([k, v]) => `
           <div class="sb-card">
             <h3 class="sb-h3" style="margin:0 0 8px;color:var(--accent)">${S().esc(k)}</h3>
-            <p style="font-size:0.86rem;margin:0 0 6px"><strong>정의·개요:</strong> ${S().esc(v[0] || '')}</p>
-            <p style="font-size:0.85rem;margin:0 0 6px;color:var(--text-2)"><strong>핵심 원리:</strong> ${S().esc(v[1] || '')}</p>
-            <p style="font-size:0.85rem;margin:0;color:var(--muted)"><strong>시공·관리:</strong> ${S().esc(v[2] || '')}</p>
+            <p style="font-size:0.86rem;margin:0 0 6px"><strong>정의·개요:</strong> ${S().renderMathText(v[0] || '')}</p>
+            <p style="font-size:0.85rem;margin:0 0 6px;color:var(--text-2)"><strong>핵심 원리:</strong> ${S().renderMathText(v[1] || '')}</p>
+            <p style="font-size:0.85rem;margin:0;color:var(--muted)"><strong>시공·관리:</strong> ${S().renderMathText(v[2] || '')}</p>
           </div>
         `).join('')}</div>`;
       } else if (tab === 'diagrams') {
         bodyHtml = `<div class="sb-grid-2">${Object.entries(diagrams).map(([k, svg]) => `
           <div class="sb-card">
-            <h3 class="sb-h3" style="margin:0 0 10px">${S().esc(k)}</h3>
-            <div style="background:#ffffff;border-radius:10px;padding:12px;border:1px solid var(--border)">${svg}</div>
+            <h3 class="sb-h3" style="margin:0 0 10px">${S().esc(SVG_TITLES[k] || k)}</h3>
+            <div style="background:#ffffff;border-radius:10px;padding:12px;border:1px solid var(--border);overflow-x:auto">${svg}</div>
           </div>
         `).join('')}</div>`;
       } else if (tab === 'add') {
         bodyHtml = `
           <div class="sb-card">
-            <h3 class="sb-h3" style="margin-top:0">새 개인 서브노트 작성</h3>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
+              <h3 class="sb-h3" style="margin:0">새 개인 서브노트 작성</h3>
+              <button type="button" id="nn-cancel" class="sb-btn" style="min-height:34px;padding:4px 12px;font-size:0.8rem">목록으로</button>
+            </div>
             <div style="display:flex;flex-direction:column;gap:10px">
               <input id="nn-title" class="sb-input" placeholder="주제 제목 (예: 한중콘크리트 기온보정강도)" />
               <input id="nn-cat" class="sb-input" placeholder="분류 (예: 콘크리트, 토공, 기초)" />
-              <textarea id="nn-content" class="sb-textarea" placeholder="핵심 내용을 작성하세요. {{중요 키워드}}로 감싸면 빈칸 암기 모드가 지원됩니다."></textarea>
+              <textarea id="nn-content" class="sb-textarea" placeholder="핵심 내용을 작성하세요. 중요 키워드를 중괄호 두 개로 감싸면 빈칸 암기 모드가 지원됩니다."></textarea>
               <div><button type="button" id="nn-save" class="sb-btn sb-btn-primary">노트 저장</button></div>
             </div>
           </div>
@@ -68,11 +86,13 @@
       }
 
       root.innerHTML = `
-        <div class="sb-tabs">
-          <button class="sb-tab ${tab==='core'?'active':''}" data-t="core">핵심 서브노트 (${notes.length + userNotes.length})</button>
-          <button class="sb-tab ${tab==='subcats'?'active':''}" data-t="subcats">세부주제 요약 (${subcats.length})</button>
-          <button class="sb-tab ${tab==='diagrams'?'active':''}" data-t="diagrams">답안지 SVG 도해 (${Object.keys(diagrams).length})</button>
-          <button class="sb-tab ${tab==='add'?'active':''}" data-t="add">+ 새 노트 작성</button>
+        <div class="sb-tabs-row">
+          <div class="sb-tabs" role="tablist">
+            <button class="sb-tab ${tab==='core'?'active':''}" data-t="core">핵심 서브노트 (${(notes.length + userNotes.length).toLocaleString()})</button>
+            <button class="sb-tab ${tab==='subcats'?'active':''}" data-t="subcats">세부주제 요약 (${subcats.length.toLocaleString()})</button>
+            <button class="sb-tab ${tab==='diagrams'?'active':''}" data-t="diagrams">답안지 SVG 도해 (${Object.keys(diagrams).length})</button>
+          </div>
+          <button type="button" id="c1-add-btn" class="sb-btn ${tab==='add'?'sb-btn-primary':''}">+ 새 노트</button>
         </div>
         ${tab !== 'add' ? `
           <div class="sb-toolbar">
@@ -83,6 +103,9 @@
         ${bodyHtml}
       `;
       root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; draw(); }));
+      root.querySelector('#c1-add-btn').addEventListener('click', () => { tab = (tab === 'add' ? 'core' : 'add'); draw(); });
+      const cancelBtn = root.querySelector('#nn-cancel');
+      if (cancelBtn) cancelBtn.addEventListener('click', () => { tab = 'core'; draw(); });
       const qi = root.querySelector('#c1-q');
       if (qi) qi.addEventListener('input', (e) => { q = e.target.value; draw(); });
       const mb = root.querySelector('#c1-mask');
@@ -157,7 +180,7 @@
           <select id="b-per" class="sb-select"><option value="">전체 교시</option>${['1교시','2교시','3교시','4교시'].map(p => `<option value="${p}" ${period===p?'selected':''}>${p}</option>`).join('')}</select>
           <button type="button" id="b-mock" class="sb-btn ${mockMode?'sb-btn-primary':''}">${mockMode ? '전체 목록 복귀' : '랜덤 모의고사'}</button>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:0.84rem;color:var(--muted)">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;font-size:0.84rem;color:var(--muted)">
           <span>${mockMode ? '실전 랜덤 모의고사 (1교시 13문 + 서술 6문)' : `검색 결과 ${rows.length.toLocaleString()}문항`}</span>
           ${!mockMode ? `<div style="display:flex;gap:6px;align-items:center"><button class="sb-btn" id="b-prev" ${page<=1?'disabled':''}>이전</button><span class="mono">${page} / ${totalPages}</span><button class="sb-btn" id="b-next" ${page>=totalPages?'disabled':''}>다음</button></div>` : ''}
         </div>
@@ -207,23 +230,49 @@
     const pass = ref.PASS_RATE_RECENT || [];
     const r15 = ref.RECENT15_STATS || {};
     const kws = (r15.keywords || []).slice(0, 20);
-    const sched = (ref.SCHEDULE_DATA && ref.SCHEDULE_DATA.rounds) || [];
+    const allSched = (ref.SCHEDULE_DATA && ref.SCHEDULE_DATA.rounds) || [];
+    const sched2027 = allSched.filter(s => s.year === 2027);
+    const schedRows = sched2027.length ? sched2027 : allSched;
+
     root.innerHTML = `
       <h2 class="sb-h2" id="sec-schedule">2027년 시험 일정 (제141~143회)</h2>
       <div class="sb-table-wrap"><table class="sb-table">
         <tr><th>회차</th><th>필기 원서접수</th><th>필기 시험일</th><th>필기 발표</th><th>면접 시험</th><th>최종 발표</th></tr>
-        ${sched.map(s => `<tr><td class="mono"><strong>${S().esc(s.round || s.name || '')}</strong></td><td>${S().esc(s.written_apply || '')}</td><td class="mono" style="color:var(--accent);font-weight:700">${S().esc(s.written_exam || '')}</td><td>${S().esc(s.written_result || '')}</td><td>${S().esc(s.interview_exam || '')}</td><td>${S().esc(s.final_result || '')}</td></tr>`).join('')}
+        ${schedRows.map(s => `
+          <tr>
+            <td class="mono nowrap"><strong>제${S().esc(s.round)}회</strong></td>
+            <td class="nowrap">${S().esc(s.written_apply || '-')}</td>
+            <td class="mono nowrap" style="color:var(--accent);font-weight:700">${S().esc(s.written_exam || '-')}</td>
+            <td class="mono nowrap">${S().esc(s.written_pass_announce || '-')}</td>
+            <td class="nowrap">${S().esc(s.practical_exam || '-')}</td>
+            <td class="mono nowrap">${S().esc(s.final_announce || '-')}</td>
+          </tr>
+        `).join('')}
       </table></div>
 
-      <h2 class="sb-h2" id="sec-pass">최근 6개년 합격률 추이 (Q-Net)</h2>
+      <h2 class="sb-h2" id="sec-pass">최근 5개년 합격률 추이 및 역대 누적 (Q-Net)</h2>
       <div class="sb-table-wrap"><table class="sb-table">
-        <tr><th>연도</th><th>필기 응시</th><th>필기 합격</th><th>필기 합격률</th><th>실기(면접) 응시</th><th>최종 합격</th><th>면접 합격률</th></tr>
-        ${pass.map(p => `<tr><td class="mono"><strong>${S().esc(p.year)}</strong></td><td class="mono">${Number(p.written_applicants).toLocaleString()}</td><td class="mono">${p.written_pass}</td><td class="mono" style="color:var(--accent);font-weight:700">${p.written_pass_rate}%</td><td class="mono">${p.practical_applicants}</td><td class="mono">${p.practical_pass}</td><td class="mono" style="color:var(--green);font-weight:700">${p.practical_pass_rate}%</td></tr>`).join('')}
+        <tr><th>연도</th><th>필기 응시</th><th>필기 합격</th><th>필기 합격률</th><th>면접 응시</th><th>최종 합격</th><th>면접 합격률</th></tr>
+        ${pass.map(p => {
+          const isTotal = p.year === '소계' || p.year === '역대 누적';
+          const lbl = isTotal ? '역대 누적' : p.year;
+          return `
+            <tr class="${isTotal ? 'sb-row-total' : ''}">
+              <td class="mono nowrap"><strong>${S().esc(lbl)}</strong></td>
+              <td class="mono nowrap">${Number(p.written_applicants).toLocaleString()}</td>
+              <td class="mono nowrap">${Number(p.written_pass).toLocaleString()}</td>
+              <td class="mono nowrap" style="color:var(--accent);font-weight:700">${S().esc(p.written_pass_rate)}%</td>
+              <td class="mono nowrap">${Number(p.practical_applicants).toLocaleString()}</td>
+              <td class="mono nowrap">${Number(p.practical_pass).toLocaleString()}</td>
+              <td class="mono nowrap" style="color:var(--green);font-weight:700">${S().esc(p.practical_pass_rate)}%</td>
+            </tr>
+          `;
+        }).join('')}
       </table></div>
 
       <h2 class="sb-h2" id="sec-hot">최근 15회차(제126~140회) 최다 출제 키워드 TOP 20</h2>
       <div class="sb-grid-4">
-        ${kws.map(k => `<a class="sb-card-link" href="02-exam-bank.html?q=${encodeURIComponent(k.keyword)}"><div style="display:flex;justify-content:space-between;align-items:center"><strong>${k.rank}. ${S().esc(k.keyword)}</strong><span class="sb-badge accent mono">${k.count}회</span></div></a>`).join('')}
+        ${kws.map(k => `<a class="sb-card-link" href="02-exam-bank.html?q=${encodeURIComponent(k.keyword)}"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>${k.rank}. ${S().esc(k.keyword)}</strong><span class="sb-badge accent mono">${k.count}회</span></div></a>`).join('')}
       </div>
     `;
     S().buildToc();
@@ -257,7 +306,7 @@
         body = `
           <div class="sb-card" style="text-align:center;padding:34px 24px">
             <div style="margin-bottom:10px"><span class="sb-badge accent">${S().esc(cur.category)}</span> <span class="sb-badge mono">${(idx % terms.length) + 1} / ${terms.length}</span></div>
-            <h2 style="font-size:1.6rem;margin:8px 0">${S().esc(cur.term)}</h2>
+            <h2 style="font-size:1.55rem;margin:8px 0">${S().esc(cur.term)}</h2>
             ${cur.en ? `<div class="mono" style="font-size:0.85rem;color:var(--muted);margin-bottom:16px">${S().esc(cur.en)}</div>` : ''}
             ${flipped ? `
               <div class="sb-callout" style="text-align:left;max-width:640px;margin:16px auto">
@@ -269,7 +318,7 @@
                 <button class="sb-btn" data-rate="3">보통 (3일)</button>
                 <button class="sb-btn sb-btn-primary" data-rate="7">완벽 (7일)</button>
               </div>
-            ` : `<button class="sb-btn sb-btn-primary" id="f-flip" style="margin-top:12px">정답 확인 (Space)</button>`}
+            ` : `<button class="sb-btn sb-btn-primary" id="f-flip" style="margin-top:12px">정답 확인</button>`}
           </div>
         `;
       } else if (mode === 'quiz' && quiz) {
@@ -284,10 +333,10 @@
               ${quiz.opts.map((o, i) => {
                 let style = '';
                 if (quiz.picked !== null) {
-                  if (o.id === quiz.target.id) style = 'border-color:var(--green);background:var(--green-soft);color:var(--green)';
-                  else if (i === quiz.picked) style = 'border-color:var(--red);background:var(--red-soft);color:var(--red)';
+                  if (o.id === quiz.target.id) style = 'border-color:var(--green);background:var(--green-soft);color:var(--green-text)';
+                  else if (i === quiz.picked) style = 'border-color:var(--red);background:var(--red-soft);color:var(--red-text)';
                 }
-                return `<button class="sb-btn" style="justify-content:flex-start;${style}" data-qopt="${i}">${i + 1}. ${S().esc(o.term)} ${o.en ? `(${S().esc(o.en)})` : ''}</button>`;
+                return `<button class="sb-btn" style="justify-content:flex-start;white-space:normal;text-align:left;${style}" data-qopt="${i}">${i + 1}. ${S().esc(o.term)} ${o.en ? `(${S().esc(o.en)})` : ''}</button>`;
               }).join('')}
             </div>
             ${quiz.picked !== null ? `<div style="margin-top:14px"><button class="sb-btn sb-btn-primary" id="q-next">다음 문제 →</button></div>` : ''}
@@ -377,7 +426,7 @@
       <div class="sb-grid-2">
         ${templates.map(t => `
           <div class="sb-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px">
               <span class="sb-badge accent">${S().esc(t.badge)}</span>
               <span class="sb-badge">${S().esc(t.session)}</span>
             </div>
@@ -474,8 +523,8 @@
           <div class="sb-card">
             <span class="sb-badge accent">${S().esc(f.category)}</span>
             <h3 class="sb-h3" style="margin:6px 0">${S().esc(f.name)}</h3>
-            <div class="sb-callout mono" style="font-weight:700;color:var(--accent-2);margin:8px 0">${S().esc(f.formula)}</div>
-            <div style="font-size:0.82rem;color:var(--muted)">${(f.notes || []).map(n => `• ${S().esc(n)}`).join('<br>')}</div>
+            <div class="sb-callout mono" style="font-weight:700;color:var(--accent-2);margin:8px 0">${S().renderMathText(f.formula)}</div>
+            <div style="font-size:0.82rem;color:var(--muted)">${(f.notes || []).map(n => `• ${S().renderMathText(n)}`).join('<br>')}</div>
           </div>
         `).join('')}</div>`;
       } else if (tab === 'mnemonics') {
@@ -492,12 +541,12 @@
         const list = gloss.filter(g => !ql || `${g.term} ${g.en||''} ${g.category} ${g.definition}`.toLowerCase().includes(ql));
         html = `<div style="display:grid;gap:10px">${list.slice(0, 120).map(g => `
           <div class="sb-card" style="padding:14px 16px">
-            <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px">
               <strong>${S().esc(g.term)}</strong>
               ${g.en ? `<span class="mono" style="font-size:0.78rem;color:var(--muted)">${S().esc(g.en)}</span>` : ''}
               <span class="sb-badge" style="margin-left:auto">${S().esc(g.category)}</span>
             </div>
-            <p style="font-size:0.86rem;margin:0">${S().esc(g.definition)}</p>
+            <p style="font-size:0.86rem;margin:0">${S().renderMathText(g.definition)}</p>
           </div>
         `).join('')}</div>`;
       }
@@ -532,28 +581,43 @@
         const list = cycles.filter(c => !ql || `${c.category} ${c.subject} ${c.item} ${c.threshold} ${c.basis}`.toLowerCase().includes(ql));
         html = `<div class="sb-table-wrap"><table class="sb-table">
           <tr><th>분야</th><th>대상</th><th>기준·주기·수치</th><th>근거</th></tr>
-          ${list.map(c => `<tr><td><span class="sb-badge accent">${S().esc(c.category)}</span></td><td><strong>${S().esc(c.subject)}</strong><div style="font-size:0.78rem;color:var(--muted)">${S().esc(c.item)}</div></td><td style="font-size:0.84rem">${S().esc(c.threshold)}</td><td style="font-size:0.78rem;color:var(--muted)">${S().esc(c.basis)}</td></tr>`).join('')}
+          ${list.map(c => `
+            <tr>
+              <td class="nowrap"><span class="sb-badge accent">${S().esc(c.category)}</span></td>
+              <td style="min-width:140px"><strong>${S().esc(c.subject)}</strong><div style="font-size:0.78rem;color:var(--muted)">${S().esc(c.item)}</div></td>
+              <td style="font-size:0.84rem;min-width:200px">${S().esc(c.threshold)}</td>
+              <td style="font-size:0.78rem;color:var(--muted);min-width:120px">${S().esc(c.basis)}</td>
+            </tr>
+          `).join('')}
         </table></div>`;
       } else if (tab === 'kcs') {
         const list = kcs.filter(r => !ql || `${r[1]} ${r[2]} ${r[3]}`.toLowerCase().includes(ql)).slice(0, 100);
         html = `<div class="sb-table-wrap"><table class="sb-table">
           <tr><th>코드</th><th>명칭</th><th>분야</th><th>개정일</th><th>원문</th></tr>
-          ${list.map(r => `<tr><td class="mono"><strong>${S().esc(r[1])}</strong></td><td>${S().esc(r[2])}</td><td>${S().esc(r[3])}</td><td class="mono">${S().esc(r[4])}</td><td><a href="${S().esc(r[5])}" target="_blank" rel="noopener">열람 ↗</a></td></tr>`).join('')}
+          ${list.map(r => `
+            <tr>
+              <td class="mono nowrap"><strong>${S().esc(r[1])}</strong></td>
+              <td style="min-width:200px">${S().esc(r[2])}</td>
+              <td class="nowrap">${S().esc(r[3])}</td>
+              <td class="mono nowrap">${S().esc(r[4])}</td>
+              <td class="nowrap"><a href="${S().esc(r[5])}" target="_blank" rel="noopener">열람 ↗</a></td>
+            </tr>
+          `).join('')}
         </table></div>`;
       } else {
         const list = laws.filter(r => !ql || `${r[0]} ${r[1]} ${r[2]} ${r[3]}`.toLowerCase().includes(ql)).slice(0, 120);
         html = `<div style="display:grid;gap:8px">${list.map(r => `
           <div class="sb-card" style="padding:12px 16px">
-            <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><span class="sb-badge blue">${S().esc(r[0])}</span><strong class="mono">${S().esc(r[1])}</strong><span>${S().esc(r[2])}</span></div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><span class="sb-badge blue">${S().esc(r[0])}</span><strong class="mono">${S().esc(r[1])}</strong><span>${S().esc(r[2])}</span></div>
             <div style="font-size:0.85rem;color:var(--text-2)">${S().esc(r[3])}</div>
           </div>
         `).join('')}</div>`;
       }
       root.innerHTML = `
         <div class="sb-tabs">
-          <button class="sb-tab ${tab==='cycles'?'active':''}" data-t="cycles">안전·품질 점검주기표 (${cycles.length})</button>
-          <button class="sb-tab ${tab==='kcs'?'active':''}" data-t="kcs">KCS·KDS 기준 (${kcs.length})</button>
-          <button class="sb-tab ${tab==='laws'?'active':''}" data-t="laws">법령 핵심 조문 (${laws.length})</button>
+          <button class="sb-tab ${tab==='cycles'?'active':''}" data-t="cycles">안전·품질 점검주기표 (${cycles.length.toLocaleString()})</button>
+          <button class="sb-tab ${tab==='kcs'?'active':''}" data-t="kcs">KCS·KDS 기준 (${kcs.length.toLocaleString()})</button>
+          <button class="sb-tab ${tab==='laws'?'active':''}" data-t="laws">법령 핵심 조문 (${laws.length.toLocaleString()})</button>
         </div>
         <div class="sb-toolbar"><input id="c9-q" class="sb-input" value="${S().esc(q)}" placeholder="코드·법령·기준 수치 검색 (예: 185, KCS 10 50 10, 비계, 안전관리계획)..." /></div>
         ${html}
@@ -627,7 +691,7 @@
       if (tab === 'net') {
         const list = net.filter(x => (!cat || x[3] === cat) && (!ql || `${x[0]} ${x[3]} ${x[5]} ${x[6]} ${x[7]}`.toLowerCase().includes(ql)));
         html = `
-          <div style="font-size:0.84rem;color:var(--muted);margin-bottom:10px">총 ${list.length}건 (2026 KAIA 최신 공고 상단 배치)</div>
+          <div style="font-size:0.84rem;color:var(--muted);margin-bottom:10px">총 ${list.length.toLocaleString()}건 (2026 KAIA 최신 공고 상단 배치)</div>
           <div style="display:grid;gap:10px">
             ${list.slice(0, limit).map(x => `
               <div class="sb-card" style="padding:14px 16px">
@@ -641,14 +705,14 @@
               </div>
             `).join('')}
           </div>
-          ${list.length > limit ? `<div style="text-align:center;margin-top:16px"><button id="net-more" class="sb-btn">더 보기 (${limit} / ${list.length})</button></div>` : ''}
+          ${list.length > limit ? `<div style="text-align:center;margin-top:16px"><button id="net-more" class="sb-btn">더 보기 (${limit.toLocaleString()} / ${list.length.toLocaleString()})</button></div>` : ''}
         `;
       } else {
         html = `<div style="display:grid;gap:14px">${csi.map(c => `<div class="sb-card"><h3 class="sb-h3" style="margin-top:0">${S().esc(c.title)}</h3><div style="font-size:0.88rem">${S().mdToHtml(c.body)}</div></div>`).join('')}</div>`;
       }
       root.innerHTML = `
         <div class="sb-tabs">
-          <button class="sb-tab ${tab==='net'?'active':''}" data-t="net">건설신기술 NET (${net.length})</button>
+          <button class="sb-tab ${tab==='net'?'active':''}" data-t="net">건설신기술 NET (${net.length.toLocaleString()})</button>
           <button class="sb-tab ${tab==='csi'?'active':''}" data-t="csi">CSI 건설사고 사례 (${csi.length})</button>
         </div>
         ${tab === 'net' ? `
@@ -696,7 +760,7 @@
         const list = sub.filter(x => !ql || `${x.title} ${x.category} ${x.author} ${(x.topics||[]).join(' ')}`.toLowerCase().includes(ql));
         html = `<div style="display:grid;gap:8px">${list.slice(0, 80).map(x => `
           <a class="sb-card-link" href="${S().esc(x.url)}" target="_blank" rel="noopener" style="padding:12px 16px">
-            <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><span class="sb-badge accent">${S().esc(x.category)}</span><span style="font-size:0.78rem;color:var(--muted)">${S().esc(x.platform)} · ${S().esc(x.author)}</span></div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><span class="sb-badge accent">${S().esc(x.category)}</span><span style="font-size:0.78rem;color:var(--muted)">${S().esc(x.platform)} · ${S().esc(x.author)}</span></div>
             <div style="font-weight:700;font-size:0.92rem">${S().esc(x.title)} ↗</div>
           </a>
         `).join('')}</div>`;
@@ -736,7 +800,7 @@
           <div class="sb-grid-2">
             ${list.slice(0, limit).map(v => `
               <a class="sb-card-link" href="${S().esc(v[1])}" target="_blank" rel="noopener">
-                <div style="display:flex;gap:6px;margin-bottom:6px"><span class="sb-badge accent">${S().esc(v[6])}</span><span class="sb-badge mono">${S().esc(v[4])}</span></div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><span class="sb-badge accent">${S().esc(v[6])}</span><span class="sb-badge mono">${S().esc(v[4])}</span></div>
                 <div style="font-weight:700;font-size:0.92rem;line-height:1.4;margin-bottom:6px">${S().esc(v[2])} ↗</div>
                 <div style="font-size:0.78rem;color:var(--muted)">${S().esc(v[3])}</div>
               </a>
@@ -747,7 +811,7 @@
       } else {
         html = `<div class="sb-grid-2">${cafes.map(c => `
           <a class="sb-card-link" href="${S().esc(c[2])}" target="_blank" rel="noopener">
-            <div style="display:flex;justify-content:space-between;margin-bottom:6px"><strong>${S().esc(c[1])} ↗</strong><span class="sb-badge mono">${Number(c[3]).toLocaleString()}명</span></div>
+            <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px"><strong>${S().esc(c[1])} ↗</strong><span class="sb-badge mono">${Number(c[3]).toLocaleString()}명</span></div>
             <div style="font-size:0.83rem;color:var(--muted)">${S().esc(c[7] || c[6] || '')}</div>
           </a>
         `).join('')}</div>`;
@@ -792,8 +856,8 @@
     root.innerHTML = `
       <div class="sb-grid-4" style="margin-bottom:20px">
         <div class="sb-card"><div class="sb-kpi-label">제141회 필기까지</div><div class="sb-kpi-val" style="color:var(--accent);font-size:1.5rem">${S().dday('2027-01-30')}</div></div>
-        <div class="sb-card"><div class="sb-kpi-label">기출 학습 / 완료</div><div class="sb-kpi-val" style="font-size:1.4rem">${seenBank} / ${doneBank}</div></div>
-        <div class="sb-card"><div class="sb-kpi-label">SRS 암기 카드</div><div class="sb-kpi-val" style="font-size:1.4rem">${Object.keys(srs).length}장</div></div>
+        <div class="sb-card"><div class="sb-kpi-label">기출 학습 / 완료</div><div class="sb-kpi-val" style="font-size:1.4rem">${seenBank.toLocaleString()} / ${doneBank.toLocaleString()}</div></div>
+        <div class="sb-card"><div class="sb-kpi-label">SRS 암기</div><div class="sb-kpi-val" style="font-size:1.4rem">${Object.keys(srs).length.toLocaleString()}개</div></div>
         <div class="sb-card"><div class="sb-kpi-label">면접 체크 · 서술 연습</div><div class="sb-kpi-val" style="font-size:1.4rem">${ivDone} · ${essays.length}</div></div>
       </div>
 
@@ -804,7 +868,7 @@
 
       <div class="sb-card">
         <h3 class="sb-h3" style="margin-top:0">학습 데이터 JSON 백업 · 복원</h3>
-        <p style="font-size:0.86rem;color:var(--muted);margin-top:0">기존 v2.x에서 쌓은 학습 기록·노트·암기 카드와 100% 호환됩니다.</p>
+        <p style="font-size:0.86rem;color:var(--muted);margin-top:0">이 기기에 저장된 학습 진도·노트·암기 기록을 파일로 내려받거나 다른 기기에서 복원할 수 있습니다.</p>
         <div style="display:flex;flex-wrap:wrap;gap:10px">
           <button type="button" id="bk-export" class="sb-btn sb-btn-primary">JSON 백업 파일 다운로드</button>
           <label class="sb-btn" style="cursor:pointer">JSON 복원 파일 선택<input type="file" id="bk-import" accept=".json" style="display:none" /></label>
@@ -813,12 +877,12 @@
     `;
 
     root.querySelector('#bk-export').addEventListener('click', () => {
-      const payload = { version: 'v3.0', exportedAt: new Date().toISOString(), data: {} };
+      const payload = { version: 'v3.2', exportedAt: new Date().toISOString(), data: {} };
       Object.values(S().KEYS).forEach(k => { const v = localStorage.getItem(k); if (v) payload.data[k] = v; });
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_backup_v3.0.json';
+      a.download = 'civil_pe_backup_v3.2.json';
       a.click();
       S().toast('백업 파일을 다운로드했습니다.');
     });

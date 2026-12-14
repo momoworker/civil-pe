@@ -1,7 +1,7 @@
 /* ==========================================================================
-   CivilBook v3.0 — Common Textbook Shell Runtime (book-shell.js)
+   CivilBook v3.2 — Common Textbook Shell Runtime (book-shell.js)
    Topbar, Reading Progress, 340px Chapter Drawer, Unified Search,
-   100-min Exam Timer, Theme/Font Persistence, Shared localStorage API
+   100-min Exam Timer, Theme/Font Persistence, Math Renderer, localStorage API
    ========================================================================== */
 (function () {
   'use strict';
@@ -20,7 +20,7 @@
     { part: '제4부 · 기준 · 법령 · 동향', id: '10', title: '최근 개정(27) & 2026 트렌드', href: 'chapters/10-revisions-trends.html' },
     { part: '제4부 · 기준 · 법령 · 동향', id: '11', title: '건설신기술 NET(776) & 사고사례', href: 'chapters/11-newtech-cases.html' },
     { part: '제5부 · 수기답안 & 현황', id: '12', title: '수기답안(41) & 웹 서브노트(188)', href: 'chapters/12-handwritten-notes.html' },
-    { part: '제5부 · 수기답안 & 현황', id: '13', title: '유튜브 강의(171) & 카페', href: 'chapters/13-lectures-cafes.html' },
+    { part: '제5부 · 수기답안 & 현황', id: '13', title: '유튜브 강의(171) & 카페(15)', href: 'chapters/13-lectures-cafes.html' },
     { part: '제5부 · 수기답안 & 현황', id: '14', title: '내 학습 현황 · 히트맵 · 백업', href: 'chapters/14-progress-backup.html' },
   ];
 
@@ -34,7 +34,6 @@
     ext: '<svg class="ui-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
   };
 
-  // Preserve exact localStorage keys from v2.x so user progress carries over seamlessly!
   const KEYS = {
     THEME: 'civil_pe_theme_v1',
     FONT: 'civil_pe_font_size_v1',
@@ -51,6 +50,36 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // Convert inline $...$ LaTeX expressions into clean HTML math without raw $
+  function renderMathText(raw) {
+    return esc(raw).replace(/\$([^$\n]+)\$/g, (_, expr) => {
+      let f = expr
+        .replace(/\\sigma/g, 'σ')
+        .replace(/\\tau/g, 'τ')
+        .replace(/\\phi/g, 'φ')
+        .replace(/\\alpha/g, 'α')
+        .replace(/\\beta/g, 'β')
+        .replace(/\\gamma/g, 'γ')
+        .replace(/\\Delta/g, 'Δ')
+        .replace(/\\tan/g, 'tan')
+        .replace(/\\sin/g, 'sin')
+        .replace(/\\cos/g, 'cos')
+        .replace(/\\ge/g, '≥')
+        .replace(/\\le/g, '≤')
+        .replace(/\\sim/g, '~')
+        .replace(/\\times/g, '×')
+        .replace(/\\cdot/g, '·')
+        .replace(/\\pm/g, '±')
+        .replace(/\\infty/g, '∞')
+        .replace(/\\_\{([^}]+)\}/g, '<sub>$1</sub>')
+        .replace(/_\{([^}]+)\}/g, '<sub>$1</sub>')
+        .replace(/_([A-Za-z0-9]+)/g, '<sub>$1</sub>')
+        .replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>')
+        .replace(/\^([A-Za-z0-9-]+)/g, '<sup>$1</sup>');
+      return `<span class="sb-math">${f}</span>`;
+    });
   }
 
   function loadJSON(key, fallback) {
@@ -104,7 +133,7 @@
       tableRows = [];
       inTable = false;
     };
-    const inlineMd = (s) => esc(s)
+    const inlineMd = (s) => renderMathText(s)
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
@@ -156,8 +185,11 @@
     if (savedFont === 'lg') document.documentElement.classList.add('font-lg');
     if (savedFont === 'xl') document.documentElement.classList.add('font-xl');
 
-    // Build Topbar + Timer Bar + Drawer + Backdrop
-    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    // Ensure explicit theme attribute so light & dark tokens never clash
+    const curTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', curTheme);
+
+    const isDark = curTheme === 'dark';
     const topbar = document.createElement('header');
     topbar.className = 'sb-topbar no-print';
     topbar.innerHTML = `
@@ -170,14 +202,14 @@
         </a>
         <div class="sb-search-wrap">
           <span class="sb-search-icon">${SVG.search}</span>
-          <input type="search" id="sb-global-search" class="sb-search-input" placeholder="이 책 검색 (챕터·개념·용어·공식·개정·면접)..." autocomplete="off" />
+          <input type="search" id="sb-global-search" class="sb-search-input" placeholder="이 책 검색 (개념·기출·용어·공식·개정·면접)..." autocomplete="off" />
           <span class="sb-search-kbd">/</span>
           <div id="sb-search-drop" class="sb-search-drop"></div>
         </div>
         <div class="sb-topbar-right">
-          <button type="button" id="sb-timer-toggle" class="sb-icon-btn" title="100분 시험 타이머">${SVG.clock}<span id="sb-timer-mini" class="mono">100:00</span></button>
-          <button type="button" id="sb-font-btn" class="sb-icon-btn" title="글꼴 크기 전환">가+</button>
-          <button type="button" id="sb-theme-btn" class="sb-icon-btn" title="데이/나이트 모드 (Alt+D)">${isDark ? SVG.sun : SVG.moon}</button>
+          <button type="button" id="sb-timer-toggle" class="sb-icon-btn" title="100분 시험 타이머" aria-label="100분 시험 타이머">${SVG.clock}<span id="sb-timer-mini" class="mono">100:00</span></button>
+          <button type="button" id="sb-font-btn" class="sb-icon-btn" title="글꼴 크기 전환" aria-label="글꼴 크기 전환">가+</button>
+          <button type="button" id="sb-theme-btn" class="sb-icon-btn" title="데이/나이트 모드 (Alt+D)" aria-label="테마 전환">${isDark ? SVG.sun : SVG.moon}</button>
         </div>
       </div>
       <div class="sb-progress-track"><div id="sb-progress-bar" class="sb-progress-bar"></div></div>
@@ -190,7 +222,7 @@
     timerBar.className = 'sb-timer-bar no-print';
     timerBar.innerHTML = `
       <div class="sb-timer-inner">
-        <div style="display:flex;align-items:center;gap:10px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <strong style="font-size:0.86rem">실전 시험 타이머</strong>
           <span id="sb-timer-display" class="mono" style="font-size:1.15rem;font-weight:800;color:var(--accent)">100:00</span>
           <span class="sb-badge">제141회 필기 ${dday('2027-01-30')}</span>
@@ -319,7 +351,7 @@
         searchDrop.innerHTML = hits.map(it => `
           <a class="sb-search-item" href="${resolveHref(it.u)}">
             <span class="sb-search-tag">${esc(it.k)}</span>
-            <div>
+            <div style="min-width:0">
               <div class="sb-search-title">${esc(it.t)}</div>
               <div class="sb-search-sub">${esc(it.s)}</div>
             </div>
@@ -360,13 +392,13 @@
     // Build Right TOC if .sb-toc exists
     buildToc();
 
-    // Footer
+    // Footer (user-friendly, no internal/developer wording)
     const footer = document.createElement('footer');
     footer.className = 'sb-footer no-print';
     footer.innerHTML = `
       <div class="sb-footer-inner">
-        <div><strong>토목시공기술사 학습 스튜디오</strong> · 개인 학습용 비공개 교과서 아카이브 (시뮬레이터 수치는 교육·시험 연습용)</div>
-        <div>모든 학습 진도·노트·암기 기록은 브라우저 로컬에 안전하게 보관됩니다 · <a href="${resolveHref('chapters/14-progress-backup.html')}">백업·복원</a></div>
+        <div><strong>토목시공기술사 학습 스튜디오</strong> · 시뮬레이터 수치는 교육·시험 연습용입니다.</div>
+        <div>학습 진도·노트·암기 기록은 이 기기에 자동 저장됩니다 · <a href="${resolveHref('chapters/14-progress-backup.html')}">백업·복원</a></div>
       </div>
     `;
     document.body.appendChild(footer);
@@ -384,7 +416,7 @@
   }
 
   window.CivilShell = {
-    CHAPTERS, SVG, KEYS, esc, loadJSON, saveJSON, bumpDaily, toast, mdToHtml, dday, buildToc,
+    CHAPTERS, SVG, KEYS, esc, renderMathText, loadJSON, saveJSON, bumpDaily, toast, mdToHtml, dday, buildToc,
     getQueryParam: (k) => new URLSearchParams(window.location.search).get(k) || '',
   };
 
