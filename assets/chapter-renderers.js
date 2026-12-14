@@ -523,7 +523,7 @@
           <div class="sb-card">
             <span class="sb-badge accent">${S().esc(f.category)}</span>
             <h3 class="sb-h3" style="margin:6px 0">${S().esc(f.name)}</h3>
-            <div class="sb-callout mono" style="font-weight:700;color:var(--accent-2);margin:8px 0">${S().renderMathText(f.formula)}</div>
+            <div class="sb-formula-box">${S().renderMathText(f.formula)}</div>
             <div style="font-size:0.82rem;color:var(--muted)">${(f.notes || []).map(n => `• ${S().renderMathText(n)}`).join('<br>')}</div>
           </div>
         `).join('')}</div>`;
