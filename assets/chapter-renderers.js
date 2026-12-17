@@ -796,7 +796,7 @@
     const hw = ar.HANDWRITTEN_SAMPLES || [];
     const sub = ar.SUBNOTES_INDEX || [];
     const Shots = window.CivilShots;
-    let tab = 'hw', q = S().getQueryParam('q'), cat = '', onlyWithShots = false, subLimit = 80;
+    let tab = 'hw', q = S().getQueryParam('q'), cat = '', onlyWithShots = false, onlyWithPdf = false, subLimit = 80;
     let pasteTargetKey = '';
     let allShots = [];
     let customCards = [];
@@ -862,11 +862,13 @@
       const totalSavedCount = allShots.length;
       let html = '';
 
+      const pdfCount = hw.filter(x => !!x.pdfUrl).length;
       if (tab === 'hw') {
         const list = hw.map((x, idx) => ({ x, key: 'hw:' + (x.id || idx) })).filter(({ x, key }) => {
           if (cat && x.category !== cat) return false;
+          if (onlyWithPdf && !x.pdfUrl) return false;
           if (onlyWithShots && !(byKey[key] && byKey[key].length)) return false;
-          if (ql && !`${x.title} ${x.author} ${x.platform} ${x.summary} ${x.qk||''}`.toLowerCase().includes(ql)) return false;
+          if (ql && !`${x.title} ${x.author} ${x.platform} ${x.summary} ${x.subcat||''} ${x.qk||''}`.toLowerCase().includes(ql)) return false;
           return true;
         });
         html = `<div class="sb-grid-2">${list.map(({ x, key }) => {
@@ -878,12 +880,21 @@
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
                 <span class="sb-badge ${x.category==='무료 공개'?'green':'amber'}">${S().esc(x.category)}</span>
                 <span class="sb-badge">${S().esc(x.platform)}</span>
+                ${x.pdfUrl ? `<span class="sb-badge blue">PDF 확보${x.pdfPages ? ` · ${x.pdfPages}p` : ''}</span>` : ''}
+                ${x.isPracticeSheet ? `<span class="sb-badge accent">출력용 연습지</span>` : ''}
                 ${x.qk ? `<span class="sb-badge blue mono">${S().esc(x.qk)}</span>` : ''}
+                ${x.subcat ? `<span class="sb-badge">${S().esc(x.subcat)}</span>` : ''}
                 ${(byKey[key] && byKey[key].length) ? `<span class="sb-badge accent">스샷 ${byKey[key].length}장</span>` : ''}
               </div>
-              <h3 class="sb-h3" style="margin:4px 0"><a href="${S().esc(x.url)}" target="_blank" rel="noopener">${S().esc(x.title)} ↗</a></h3>
+              <h3 class="sb-h3" style="margin:4px 0"><a href="${S().esc(x.pdfUrl || x.url)}" target="_blank" rel="noopener">${S().esc(x.title)} ↗</a></h3>
               <div style="font-size:0.78rem;color:var(--muted);margin-bottom:6px">${S().esc(x.author)} · 확인일 ${S().esc(x.checkedAt || '')}</div>
               <p style="font-size:0.85rem;margin:0">${S().esc(x.summary)}</p>
+              ${x.pdfUrl ? `
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+                  <a href="${S().esc(x.pdfUrl)}" target="_blank" rel="noopener" class="sb-btn sb-btn-primary" style="min-height:32px;padding:4px 12px;font-size:0.8rem">PDF 바로보기 ↗</a>
+                  <a href="${S().esc(x.url)}" target="_blank" rel="noopener" class="sb-btn" style="min-height:32px;padding:4px 10px;font-size:0.78rem">원본 링크 ↗</a>
+                </div>
+              ` : ''}
               ${shotBlockHtml(key, byKey, copyVal, copyLbl, false, '')}
             </div>
           `;
@@ -949,7 +960,7 @@
         ` : `
           <div class="sb-card" style="text-align:center;padding:30px 20px">
             <div style="font-weight:700;font-size:0.98rem;margin-bottom:6px">아직 보관된 스샷이 없습니다.</div>
-            <p style="font-size:0.86rem;color:var(--muted);margin:0 0 14px">수기답안(41)·웹 서브노트(188) 카드에서 <strong>+ 스샷 첨부</strong>나 <strong>Ctrl+V</strong>로 이미지를 붙이거나, 우측 상단 <strong>+ 새 스샷 자료</strong>로 직접 추가해 보세요.</p>
+            <p style="font-size:0.86rem;color:var(--muted);margin:0 0 14px">수기답안(66)·웹 서브노트(188) 카드에서 <strong>+ 스샷 첨부</strong>나 <strong>Ctrl+V</strong>로 이미지를 붙이거나, 우측 상단 <strong>+ 새 스샷 자료</strong>로 직접 추가해 보세요.</p>
           </div>
         `;
       } else if (tab === 'add') {
@@ -993,6 +1004,7 @@
           <div class="sb-toolbar">
             <input id="c12-q" class="sb-input" value="${S().esc(q)}" placeholder="주제·회차·플랫폼·작성자 검색..." />
             ${tab === 'hw' ? `<select id="c12-cat" class="sb-select"><option value="">전체 (${hw.length})</option><option value="무료 공개" ${cat==='무료 공개'?'selected':''}>무료 공개</option><option value="유료 수기 답안집" ${cat==='유료 수기 답안집'?'selected':''}>유료 수기 답안집</option></select>` : ''}
+            ${tab === 'hw' ? `<button type="button" id="c12-only-pdf" class="sb-btn ${onlyWithPdf?'sb-btn-primary':''}">PDF 확보분만 (${pdfCount})</button>` : ''}
             ${tab !== 'vault' ? `<button type="button" id="c12-only-shots" class="sb-btn ${onlyWithShots?'sb-btn-primary':''}">스샷 첨부됨만</button>` : ''}
           </div>
         ` : ''}
@@ -1004,6 +1016,7 @@
       root.querySelector('#c12-add-btn').addEventListener('click', () => { tab = (tab === 'add' ? 'vault' : 'add'); draw(); });
       const qi = root.querySelector('#c12-q'); if (qi) qi.addEventListener('input', e => { q = e.target.value; draw(); });
       const ci = root.querySelector('#c12-cat'); if (ci) ci.addEventListener('change', e => { cat = e.target.value; draw(); });
+      const opBtn = root.querySelector('#c12-only-pdf'); if (opBtn) opBtn.addEventListener('click', () => { onlyWithPdf = !onlyWithPdf; draw(); });
       const osBtn = root.querySelector('#c12-only-shots'); if (osBtn) osBtn.addEventListener('click', () => { onlyWithShots = !onlyWithShots; draw(); });
       const sm = root.querySelector('#sub-more'); if (sm) sm.addEventListener('click', () => { subLimit += 80; draw(); });
 
@@ -1389,12 +1402,12 @@
     });
 
     root.querySelector('#bk-export').addEventListener('click', () => {
-      const payload = { version: 'v3.8', exportedAt: new Date().toISOString(), data: {} };
+      const payload = { version: 'v3.9', exportedAt: new Date().toISOString(), data: {} };
       Object.values(S().KEYS).forEach(k => { const v = localStorage.getItem(k); if (v) payload.data[k] = v; });
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_backup_v3.8.json';
+      a.download = 'civil_pe_backup_v3.9.json';
       a.click();
       S().toast('학습 기록 백업 파일을 다운로드했습니다.');
     });
@@ -1436,7 +1449,7 @@
       const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_screenshots_v3.8.json';
+      a.download = 'civil_pe_screenshots_v3.9.json';
       a.click();
       S().toast(`스샷 ${bundle.shots.length}장을 백업했습니다.`);
     });
