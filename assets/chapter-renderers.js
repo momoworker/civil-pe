@@ -1155,7 +1155,7 @@
     reloadShots();
   }
 
-  // ---- Chapter 13: YouTube (171) & Naver Cafes (15) ----
+  // ---- Chapter 13: YouTube (195) & Naver Cafes (15) ----
   function renderCh13() {
     const root = document.getElementById('ch-app');
     const ar = D().archive || {};
@@ -1402,12 +1402,12 @@
     });
 
     root.querySelector('#bk-export').addEventListener('click', () => {
-      const payload = { version: 'v3.9', exportedAt: new Date().toISOString(), data: {} };
+      const payload = { version: 'v4.0', exportedAt: new Date().toISOString(), data: {} };
       Object.values(S().KEYS).forEach(k => { const v = localStorage.getItem(k); if (v) payload.data[k] = v; });
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_backup_v3.9.json';
+      a.download = 'civil_pe_backup_v4.0.json';
       a.click();
       S().toast('학습 기록 백업 파일을 다운로드했습니다.');
     });
@@ -1449,7 +1449,7 @@
       const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_screenshots_v3.9.json';
+      a.download = 'civil_pe_screenshots_v4.0.json';
       a.click();
       S().toast(`스샷 ${bundle.shots.length}장을 백업했습니다.`);
     });
