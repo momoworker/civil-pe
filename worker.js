@@ -13,8 +13,9 @@ const SEC_HEADERS = {
 
 function buildCorsHeaders(origin, reqOrigin) {
   const isLocal = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || "");
+  const isGhPages = /^https:\/\/momoworker\.github\.io$/i.test(origin || "");
   const isSame = origin && origin === reqOrigin;
-  const allowOrigin = (isSame || isLocal) ? origin : reqOrigin;
+  const allowOrigin = (isSame || isLocal || isGhPages) ? origin : reqOrigin;
   return {
     ...SEC_HEADERS,
     "Access-Control-Allow-Origin": allowOrigin,

@@ -19,7 +19,7 @@
     { part: '제4부 · 기준 · 법령 · 동향', id: '09', title: 'KCS·KDS 기준 & 법령·주기표(45)', href: 'chapters/09-standards-laws.html' },
     { part: '제4부 · 기준 · 법령 · 동향', id: '10', title: '최근 개정(27) & 2026 트렌드', href: 'chapters/10-revisions-trends.html' },
     { part: '제4부 · 기준 · 법령 · 동향', id: '11', title: '건설신기술 NET(776) & 사고사례', href: 'chapters/11-newtech-cases.html' },
-    { part: '제5부 · 수기답안 & 현황', id: '12', title: '수기답안(66) & 웹 서브노트(188)', href: 'chapters/12-handwritten-notes.html' },
+    { part: '제5부 · 수기답안 & 현황', id: '12', title: '수기답안(92) & 웹 서브노트(188)', href: 'chapters/12-handwritten-notes.html' },
     { part: '제5부 · 수기답안 & 현황', id: '13', title: '유튜브 강의(171) & 카페(15)', href: 'chapters/13-lectures-cafes.html' },
     { part: '제5부 · 수기답안 & 현황', id: '14', title: '내 학습 현황 · 히트맵 · 백업', href: 'chapters/14-progress-backup.html' },
   ];

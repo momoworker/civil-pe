@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CivilBook v4.0 — Google Drive PIN Cloud Sync Client (drive-sync.js)
+   CivilBook v4.1 — Google Drive PIN Cloud Sync Client (drive-sync.js)
    MOMOFORT 동일 방식: Same-origin Cloudflare Worker 프록시(/api/sync) +
    X-Sync-Pin 헤더 인증 (브라우저에 GAS URL 노출 없음 · 사내망/행망 우회)
    ========================================================================== */
@@ -7,7 +7,9 @@
   'use strict';
 
   const CFG_KEY = 'civil_pe_drive_sync_v1';
-  const SYNC_ENDPOINT = '/api/sync';
+  const SYNC_ENDPOINT = (/\.github\.io$/i.test(location.hostname))
+    ? 'https://civil-pe.chulsung80.workers.dev/api/sync'
+    : '/api/sync';
   let autoTimer = null;
 
   function loadCfg() {
@@ -95,7 +97,7 @@
       });
     }
     return {
-      version: 'v4.0',
+      version: 'v4.1',
       exportedAt: new Date().toISOString(),
       data,
     };
