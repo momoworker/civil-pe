@@ -969,7 +969,7 @@
         ` : `
           <div class="sb-card" style="text-align:center;padding:30px 20px">
             <div style="font-weight:700;font-size:0.98rem;margin-bottom:6px">아직 보관된 스샷이 없습니다.</div>
-            <p style="font-size:0.86rem;color:var(--muted);margin:0 0 14px">수기답안(92)·웹 서브노트(188) 카드에서 <strong>+ 스샷 첨부</strong>나 <strong>Ctrl+V</strong>로 이미지를 붙이거나, 우측 상단 <strong>+ 새 스샷 자료</strong>로 직접 추가해 보세요.</p>
+            <p style="font-size:0.86rem;color:var(--muted);margin:0 0 14px">수기답안(94)·웹 서브노트(188) 카드에서 <strong>+ 스샷 첨부</strong>나 <strong>Ctrl+V</strong>로 이미지를 붙이거나, 우측 상단 <strong>+ 새 스샷 자료</strong>로 직접 추가해 보세요.</p>
           </div>
         `;
       } else if (tab === 'add') {
@@ -1411,12 +1411,12 @@
     });
 
     root.querySelector('#bk-export').addEventListener('click', () => {
-      const payload = { version: 'v4.1', exportedAt: new Date().toISOString(), data: {} };
+      const payload = { version: 'v4.2', exportedAt: new Date().toISOString(), data: {} };
       Object.values(S().KEYS).forEach(k => { const v = localStorage.getItem(k); if (v) payload.data[k] = v; });
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_backup_v4.1.json';
+      a.download = 'civil_pe_backup_v4.2.json';
       a.click();
       S().toast('학습 기록 백업 파일을 다운로드했습니다.');
     });
@@ -1458,7 +1458,7 @@
       const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_screenshots_v4.1.json';
+      a.download = 'civil_pe_screenshots_v4.2.json';
       a.click();
       S().toast(`스샷 ${bundle.shots.length}장을 백업했습니다.`);
     });
