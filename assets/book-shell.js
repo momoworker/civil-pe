@@ -188,7 +188,10 @@
     if (savedFont === 'xl') document.documentElement.classList.add('font-xl');
 
     // Ensure explicit theme attribute so light & dark tokens never clash
-    const curTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const savedTheme = localStorage.getItem(KEYS.THEME);
+    const curTheme = (savedTheme === 'sepia' || savedTheme === 'dark' || savedTheme === 'light')
+      ? savedTheme
+      : (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
     document.documentElement.setAttribute('data-theme', curTheme);
 
     const isDark = curTheme === 'dark';
@@ -287,12 +290,28 @@
     });
 
     // Theme toggle
+    function applyThemeIcon(themeName) {
+      const btn = document.getElementById('sb-theme-btn');
+      if (!btn) return;
+      if (themeName === 'dark') {
+        btn.innerHTML = SVG.sun;
+        btn.title = '테마 전환: 다크 → 라이트 (Alt+D)';
+      } else if (themeName === 'sepia') {
+        btn.innerHTML = '<span style="font-size:0.74rem;font-weight:800">종이</span>';
+        btn.title = '테마 전환: 세피아(종이책) → 다크 (Alt+D)';
+      } else {
+        btn.innerHTML = SVG.moon;
+        btn.title = '테마 전환: 라이트 → 세피아(종이책) (Alt+D)';
+      }
+    }
+    applyThemeIcon(curTheme);
     function toggleTheme() {
-      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-      const next = dark ? 'light' : 'dark';
+      const cur = document.documentElement.getAttribute('data-theme') || 'light';
+      const next = cur === 'light' ? 'sepia' : (cur === 'sepia' ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', next);
       localStorage.setItem(KEYS.THEME, next);
-      document.getElementById('sb-theme-btn').innerHTML = next === 'dark' ? SVG.sun : SVG.moon;
+      applyThemeIcon(next);
+      toast(next === 'sepia' ? '세피아(종이책) 모드로 전환했습니다.' : (next === 'dark' ? '다크 모드로 전환했습니다.' : '라이트 모드로 전환했습니다.'));
     }
     document.getElementById('sb-theme-btn').addEventListener('click', toggleTheme);
 
@@ -404,6 +423,46 @@
       </div>
     `;
     document.body.appendChild(footer);
+    // Mobile Fixed Bottom Tabbar (v4.5)
+    const mtab = document.createElement('nav');
+    mtab.className = 'sb-mobile-tabbar no-print';
+    mtab.setAttribute('aria-label', '모바일 빠른 메뉴');
+    mtab.innerHTML = `
+      <a class="sb-mtab ${chapterId === '00' ? 'active' : ''}" href="${resolveHref('index.html')}">
+        <svg class="ui-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>홈</span>
+      </a>
+      <a class="sb-mtab ${chapterId === '02' ? 'active' : ''}" href="${resolveHref('chapters/02-exam-bank.html')}">
+        <svg class="ui-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        <span>기출</span>
+      </a>
+      <a class="sb-mtab ${chapterId === '04' ? 'active' : ''}" href="${resolveHref('chapters/04-practice.html')}">
+        <svg class="ui-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span>암기</span>
+      </a>
+      <a class="sb-mtab ${chapterId === '12' ? 'active' : ''}" href="${resolveHref('chapters/12-handwritten-notes.html')}">
+        <svg class="ui-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
+        <span>수기PDF</span>
+      </a>
+      <button type="button" id="sb-mtab-search" class="sb-mtab">
+        ${SVG.search}
+        <span>검색</span>
+      </button>
+    `;
+    document.body.appendChild(mtab);
+    const mSearchBtn = document.getElementById('sb-mtab-search');
+    if (mSearchBtn) {
+      mSearchBtn.addEventListener('click', () => {
+        const homeInput = document.getElementById('home-hero-search');
+        const globalInput = document.getElementById('sb-global-search');
+        const target = homeInput || globalInput;
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => target.focus(), 180);
+        }
+      });
+    }
+
   }
 
   function buildToc() {
