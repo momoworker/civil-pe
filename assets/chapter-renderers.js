@@ -136,13 +136,95 @@
     const root = document.getElementById('ch-app');
     const data = D().bank || {};
     const bank = data.BANK_DATA || [];
+    const hwList = data.HANDWRITTEN_SAMPLES || [];
     const hwByQk = {};
-    (data.HANDWRITTEN_SAMPLES || []).forEach(h => { if (h.qk) hwByQk[h.qk] = h; });
+    hwList.forEach(h => { if (h.qk) hwByQk[h.qk] = h; });
+
+    // Pre-tokenize handwritten samples for smart topic-based cross-linking
+    const STOP = new Set([
+      '답안지','양식','손글씨','서브노트','수기답안','수기','사진','원본','무료','공개','실전',
+      '정리','요약','대책','관리','시공','공법','문제점','원인','특징','개요','방안','방법',
+      '주의사항','유의사항','일반','기준','검토','종류','분류','비교','적용','설계','현장','건설공사'
+    ]);
+    const hwTokens = hwList.map(h => {
+      const cleanTitle = String(h.title || '').replace(/\(.*?\)/g, ' ');
+      const raw = cleanTitle.split(/[\s·,/+&:()\[\]-]+/).map(s => s.trim()).filter(s => s.length >= 2 && !STOP.has(s) && !/^제?\d+회?$/.test(s) && !/^\d+교시$/.test(s) && !/^\d+번$/.test(s) && !/^\d+쪽$/.test(s));
+      const shortTitle = cleanTitle.trim().slice(0, 22);
+      return { hw: h, tokens: [...new Set(raw)], shortTitle };
+    });
+
+    const relCache = {};
+    function findRelatedHw(r, qk) {
+      if (relCache[qk] !== undefined) return relCache[qk];
+      const hay = `${r[4] || ''} ${r[6] || ''}`.toLowerCase();
+      const scored = [];
+      for (const entry of hwTokens) {
+        if (entry.hw.qk === qk || !entry.tokens.length) continue;
+        let score = 0;
+        for (const tok of entry.tokens) {
+          const tl = tok.toLowerCase();
+          if (hay.includes(tl)) {
+            score += (tok.length >= 4 ? 2 : 1);
+          }
+        }
+        if (score >= 2) {
+          scored.push({ hw: entry.hw, shortTitle: entry.shortTitle, score: score + (entry.hw.pdfUrl ? 0.5 : 0) });
+        }
+      }
+      scored.sort((a, b) => b.score - a.score);
+      const res = scored.slice(0, 2);
+      relCache[qk] = res;
+      return res;
+    }
+
     const cats = [...new Set(bank.map(r => r[3]))];
     const rounds = [...new Set(bank.map(r => r[0]))].sort((a, b) => b - a);
     let progress = S().loadJSON(S().KEYS.BANK, {});
-    let q = S().getQueryParam('q'), cat = '', round = '', period = '', page = 1, mockMode = false;
+    let q = S().getQueryParam('q'), cat = '', round = '', period = '', page = 1, mockMode = false, hwOnly = false;
     const pageSize = 30;
+    let shotsByKey = {};
+    let pendingAttachQk = '';
+
+    // Hidden shared file input for attaching user handwritten photos to any question
+    let fileInput = document.getElementById('sb-bank-file-input');
+    if (!fileInput) {
+      fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.id = 'sb-bank-file-input';
+      fileInput.accept = 'image/*';
+      fileInput.multiple = true;
+      fileInput.style.display = 'none';
+      document.body.appendChild(fileInput);
+    }
+
+    async function refreshShots() {
+      if (!window.CivilShots) return;
+      try {
+        const all = await window.CivilShots.getAllShots();
+        const map = {};
+        all.forEach(sh => {
+          if (!map[sh.itemKey]) map[sh.itemKey] = [];
+          map[sh.itemKey].push(sh);
+        });
+        shotsByKey = map;
+      } catch (_) {}
+    }
+
+    fileInput.onchange = async () => {
+      const files = fileInput.files;
+      const targetQk = pendingAttachQk;
+      fileInput.value = '';
+      if (!files || !files.length || !targetQk || !window.CivilShots) return;
+      try {
+        const added = await window.CivilShots.addFiles('bank:' + targetQk, files);
+        await refreshShots();
+        S().bumpDaily(1);
+        S().toast(`내 수기답안 ${added.length}장을 첨부했습니다. (14장 스샷 백업으로 클라우드 동기화 가능)`);
+        draw();
+      } catch (err) {
+        S().toast('이미지 첨부 중 오류가 발생했습니다.');
+      }
+    };
 
     function getStatus(qk) { return (progress[qk] && progress[qk].status) || ''; }
     function setStatus(qk, st) {
@@ -165,6 +247,14 @@
           if (round && String(r[0]) !== round) return false;
           if (period && r[1] !== period) return false;
           if (ql && !`${r[0]} ${r[3]} ${r[4]} ${r[5]} ${r[6]}`.toLowerCase().includes(ql)) return false;
+          if (hwOnly) {
+            const pNum = String(r[1]).replace(/\D/g, '');
+            const qk = `제${r[0]}회-${pNum}-${r[2]}`;
+            const hasMy = (shotsByKey['bank:' + qk] || []).length > 0;
+            const hasExact = !!hwByQk[qk];
+            const hasRel = findRelatedHw(r, qk).length > 0;
+            if (!hasMy && !hasExact && !hasRel) return false;
+          }
           return true;
         });
       }
@@ -178,6 +268,7 @@
           <select id="b-cat" class="sb-select"><option value="">전체 분야</option>${cats.map(c => `<option value="${S().esc(c)}" ${cat===c?'selected':''}>${S().esc(c)}</option>`).join('')}</select>
           <select id="b-round" class="sb-select"><option value="">전체 회차 (${rounds.length}회)</option>${rounds.map(r => `<option value="${r}" ${round===String(r)?'selected':''}>제${r}회</option>`).join('')}</select>
           <select id="b-per" class="sb-select"><option value="">전체 교시</option>${['1교시','2교시','3교시','4교시'].map(p => `<option value="${p}" ${period===p?'selected':''}>${p}</option>`).join('')}</select>
+          <button type="button" id="b-hwonly" class="sb-btn ${hwOnly?'sb-btn-primary':''}">수기답안만</button>
           <button type="button" id="b-mock" class="sb-btn ${mockMode?'sb-btn-primary':''}">${mockMode ? '전체 목록 복귀' : '랜덤 모의고사'}</button>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;font-size:0.84rem;color:var(--muted)">
@@ -190,13 +281,15 @@
             const qk = `제${r[0]}회-${pNum}-${r[2]}`;
             const st = getStatus(qk);
             const hw = hwByQk[qk];
+            const rels = hw ? [] : findRelatedHw(r, qk);
+            const myShots = shotsByKey['bank:' + qk] || [];
             return `
               <div class="sb-card" style="padding:14px 16px">
                 <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px">
                   <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
                     <span class="sb-badge accent mono">제${r[0]}회 (${r[7] || ''}) · ${S().esc(r[1])} ${r[2]}번</span>
                     <span class="sb-badge">${S().esc(r[3])} / ${S().esc(r[4])}</span>
-                    ${hw ? `<a href="${S().esc(hw.url)}" target="_blank" rel="noopener" class="sb-badge green">수기답안 ↗</a>` : ''}
+                    ${myShots.length ? `<span class="sb-badge blue">내 수기 ${myShots.length}장</span>` : ''}
                   </div>
                   <div style="display:flex;gap:4px">
                     ${[['seen','봤음'],['review','복습'],['done','완료']].map(([code, lbl]) => `
@@ -205,6 +298,27 @@
                   </div>
                 </div>
                 <div style="font-size:0.95rem;font-weight:600">${S().esc(r[6])}</div>
+                <div class="sb-bank-hw-row">
+                  ${hw ? (hw.pdfUrl
+                    ? `<a href="${S().esc(hw.pdfUrl)}" target="_blank" rel="noopener" class="sb-bank-hw-btn pdf">수기답안 PDF 바로보기 ↗</a><a href="${S().esc(hw.url)}" target="_blank" rel="noopener" class="sb-bank-hw-btn">원본 릴 ↗</a>`
+                    : `<a href="${S().esc(hw.url)}" target="_blank" rel="noopener" class="sb-bank-hw-btn pdf">공개 수기답안 ↗</a>`) : ''}
+                  ${rels.map(rel => {
+                    const href = rel.hw.pdfUrl || rel.hw.url;
+                    const tag = rel.hw.pdfUrl ? '관련 수기 PDF' : '관련 수기';
+                    return `<a href="${S().esc(href)}" target="_blank" rel="noopener" class="sb-bank-hw-btn rel">${tag} · ${S().esc(rel.shortTitle)} ↗</a>`;
+                  }).join('')}
+                  <button type="button" class="sb-bank-hw-btn" data-attach-qk="${qk}">+ 내 수기답안 ${myShots.length ? `추가 (${myShots.length}장)` : '첨부'}</button>
+                </div>
+                ${myShots.length ? `
+                  <div class="sb-bank-shots">
+                    ${myShots.map((sh, i) => `
+                      <button type="button" class="sb-bank-shot-thumb" data-open-qk="${qk}" data-shot-idx="${i}" title="클릭하여 크게 보기">
+                        <img src="${sh.dataUrl}" alt="내 수기답안 ${i + 1}" loading="lazy" />
+                        <span class="sb-bank-shot-idx">${i + 1}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
               </div>
             `;
           }).join('')}
@@ -214,13 +328,30 @@
       root.querySelector('#b-cat').addEventListener('change', e => { cat = e.target.value; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-round').addEventListener('change', e => { round = e.target.value; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-per').addEventListener('change', e => { period = e.target.value; page = 1; mockMode = false; draw(); });
+      root.querySelector('#b-hwonly').addEventListener('click', () => { hwOnly = !hwOnly; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-mock').addEventListener('click', () => { mockMode = !mockMode; draw(); });
       const prev = root.querySelector('#b-prev'), next = root.querySelector('#b-next');
       if (prev) prev.addEventListener('click', () => { if (page > 1) { page--; draw(); window.scrollTo(0, 0); } });
       if (next) next.addEventListener('click', () => { if (page < totalPages) { page++; draw(); window.scrollTo(0, 0); } });
       root.querySelectorAll('[data-qk]').forEach(b => b.addEventListener('click', () => setStatus(b.dataset.qk, b.dataset.st)));
+      root.querySelectorAll('[data-attach-qk]').forEach(b => b.addEventListener('click', () => {
+        pendingAttachQk = b.dataset.attachQk;
+        fileInput.click();
+      }));
+      root.querySelectorAll('[data-open-qk]').forEach(b => b.addEventListener('click', () => {
+        const key = 'bank:' + b.dataset.openQk;
+        const list = (shotsByKey[key] || []).slice();
+        const startIdx = Number(b.dataset.shotIdx) || 0;
+        if (window.CivilShots && list.length) {
+          window.CivilShots.openLightbox(list, startIdx, async () => {
+            await refreshShots();
+            draw();
+          });
+        }
+      }));
     }
-    draw();
+
+    refreshShots().then(draw);
   }
 
   // ---- Chapter 03: Exam Standard & Recent 15-Round Stats ----
@@ -1411,12 +1542,12 @@
     });
 
     root.querySelector('#bk-export').addEventListener('click', () => {
-      const payload = { version: 'v4.5', exportedAt: new Date().toISOString(), data: {} };
+      const payload = { version: 'v4.6', exportedAt: new Date().toISOString(), data: {} };
       Object.values(S().KEYS).forEach(k => { const v = localStorage.getItem(k); if (v) payload.data[k] = v; });
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_backup_v4.5.json';
+      a.download = 'civil_pe_backup_v4.6.json';
       a.click();
       S().toast('학습 기록 백업 파일을 다운로드했습니다.');
     });
@@ -1458,7 +1589,7 @@
       const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'civil_pe_screenshots_v4.5.json';
+      a.download = 'civil_pe_screenshots_v4.6.json';
       a.click();
       S().toast(`스샷 ${bundle.shots.length}장을 백업했습니다.`);
     });
