@@ -215,6 +215,7 @@
           <button type="button" id="sb-timer-toggle" class="sb-icon-btn" title="100분 시험 타이머" aria-label="100분 시험 타이머">${SVG.clock}<span id="sb-timer-mini" class="mono">100:00</span></button>
           <button type="button" id="sb-font-btn" class="sb-icon-btn" title="글꼴 크기 전환" aria-label="글꼴 크기 전환">가+</button>
           <button type="button" id="sb-theme-btn" class="sb-icon-btn" title="데이/나이트 모드 (Alt+D)" aria-label="테마 전환">${isDark ? SVG.sun : SVG.moon}</button>
+          <button type="button" id="sb-lock-btn" class="sb-icon-btn" title="화면 잠금 (PIN 로그아웃)" aria-label="화면 잠금">${SVG.lock}</button>
         </div>
       </div>
       <div class="sb-progress-track"><div id="sb-progress-bar" class="sb-progress-bar"></div></div>
@@ -314,6 +315,16 @@
       toast(next === 'sepia' ? '세피아(종이책) 모드로 전환했습니다.' : (next === 'dark' ? '다크 모드로 전환했습니다.' : '라이트 모드로 전환했습니다.'));
     }
     document.getElementById('sb-theme-btn').addEventListener('click', toggleTheme);
+    const lockBtn = document.getElementById('sb-lock-btn');
+    if (lockBtn) {
+      lockBtn.addEventListener('click', async () => {
+        if (!confirm('지금 화면을 잠글까요? 다시 열려면 PIN 번호를 입력해야 합니다.')) return;
+        try {
+          await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
+        } catch (_) {}
+        location.reload();
+      });
+    }
 
     // Font size cycle
     document.getElementById('sb-font-btn').addEventListener('click', () => {
