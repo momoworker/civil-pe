@@ -153,6 +153,29 @@
       return { hw: h, tokens: [...new Set(raw)], shortTitle };
     });
 
+    const passerData = D().passer || {};
+    const passerVolMap = {};
+    (passerData.VOLUMES || []).forEach(v => { passerVolMap[v.id] = v; });
+    const passerTerms = (passerData.TERMS || []).map(pt => {
+      const clean = String(pt.t || '').replace(/\(.*?\)/g, ' ').trim();
+      const core = clean.toLowerCase();
+      return { pt, clean, core, len: core.length };
+    }).filter(x => x.len >= 3);
+    const passerCache = {};
+    function findPasserTerms(r, qk) {
+      if (passerCache[qk] !== undefined) return passerCache[qk];
+      const hay = `${r[4] || ''} ${r[6] || ''}`.toLowerCase();
+      const hits = [];
+      for (const item of passerTerms) {
+        if (hay.includes(item.core)) {
+          hits.push(item);
+          if (hits.length >= 2) break;
+        }
+      }
+      passerCache[qk] = hits;
+      return hits;
+    }
+
     const relCache = {};
     function findRelatedHw(r, qk) {
       if (relCache[qk] !== undefined) return relCache[qk];
@@ -282,6 +305,7 @@
             const st = getStatus(qk);
             const hw = hwByQk[qk];
             const rels = hw ? [] : findRelatedHw(r, qk);
+            const pHits = findPasserTerms(r, qk);
             const myShots = shotsByKey['bank:' + qk] || [];
             return `
               <div class="sb-card" style="padding:14px 16px">
@@ -306,6 +330,11 @@
                     const href = rel.hw.pdfUrl || rel.hw.url;
                     const tag = rel.hw.pdfUrl ? '관련 수기 PDF' : '관련 수기';
                     return `<a href="${S().esc(href)}" target="_blank" rel="noopener" class="sb-bank-hw-btn rel">${tag} · ${S().esc(rel.shortTitle)} ↗</a>`;
+                  }).join('')}
+                  ${pHits.map(h => {
+                    const vol = passerVolMap[h.pt.vid] || {};
+                    const href = vol.url || '../chapters/12-handwritten-notes.html?tab=passer';
+                    return `<a href="${S().esc(href)}" target="_blank" rel="noopener" class="sb-bank-hw-btn rel" title="합격자 ${S().esc(h.pt.v)} p.${h.pt.p}">합격자 ${S().esc(h.pt.v)} p.${h.pt.p} · ${S().esc(h.clean.slice(0, 16))} ↗</a>`;
                   }).join('')}
                   <button type="button" class="sb-bank-hw-btn" data-attach-qk="${qk}">+ 내 수기답안 ${myShots.length ? `추가 (${myShots.length}장)` : '첨부'}</button>
                 </div>
@@ -405,6 +434,63 @@
       <div class="sb-grid-4">
         ${kws.map(k => `<a class="sb-card-link" href="02-exam-bank.html?q=${encodeURIComponent(k.keyword)}"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>${k.rank}. ${S().esc(k.keyword)}</strong><span class="sb-badge accent mono">${k.count}회</span></div></a>`).join('')}
       </div>
+
+      ${(() => {
+        const pTypes = (D().passer && D().passer.TYPES) || null;
+        if (!pTypes) return '';
+        const hwpVol = ((D().passer && D().passer.VOLUMES) || []).find(v => v.id === 'p-types');
+        return `
+          <h2 class="sb-h2" id="sec-passer-types">합격자 문제풀이 타입별 대제목 공식 (원본 HWP 반영)</h2>
+          <p style="font-size:0.86rem;color:var(--muted);margin:-4px 0 12px">
+            합격자 원본 자료(<code>문제풀이 타입.hwp</code>)의 1교시 용어 5-Type 및 2~4교시 서술 4-Type 대제목 전개 공식입니다.
+            ${hwpVol ? `<a href="${S().esc(hwpVol.url)}" target="_blank" rel="noopener" style="margin-left:6px;font-weight:700">원본 HWP 열기 ↗</a>` : ''}
+          </p>
+          <h3 class="sb-h3">1교시 용어형 5-Type (대제목 Ⅰ~Ⅴ)</h3>
+          <div class="sb-table-wrap" style="margin-bottom:18px">
+            <table class="sb-table">
+              <thead>
+                <tr><th>구분</th><th>문제 유형</th><th>Ⅰ</th><th>Ⅱ</th><th>Ⅲ</th><th>Ⅳ</th><th>Ⅴ</th></tr>
+              </thead>
+              <tbody>
+                ${(pTypes.term || []).map(x => `
+                  <tr>
+                    <td><span class="sb-badge accent">${S().esc(x.type)}</span></td>
+                    <td><strong>${S().esc(x.kind)}</strong></td>
+                    <td>${S().esc(x.h1)}</td>
+                    <td>${S().esc(x.h2)}</td>
+                    <td>${S().esc(x.h3)}</td>
+                    <td>${S().esc(x.h4)}</td>
+                    <td>${S().esc(x.h5)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <h3 class="sb-h3">2~4교시 서술형 4-Type (대제목 Ⅰ~Ⅶ)</h3>
+          <div class="sb-table-wrap">
+            <table class="sb-table">
+              <thead>
+                <tr><th>구분</th><th>문제 유형</th><th>Ⅰ</th><th>Ⅱ</th><th>Ⅲ</th><th>Ⅳ</th><th>Ⅴ</th><th>Ⅵ</th><th>Ⅶ</th></tr>
+              </thead>
+              <tbody>
+                ${(pTypes.essay || []).map(x => `
+                  <tr>
+                    <td><span class="sb-badge blue">${S().esc(x.type)}</span></td>
+                    <td><strong>${S().esc(x.kind)}</strong></td>
+                    <td>${S().esc(x.h1)}</td>
+                    <td>${S().esc(x.h2)}</td>
+                    <td>${S().esc(x.h3)}</td>
+                    <td>${S().esc(x.h4)}</td>
+                    <td>${S().esc(x.h5)}</td>
+                    <td>${S().esc(x.h6)}</td>
+                    <td>${S().esc(x.h7)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      })()}
     `;
     S().buildToc();
   }
@@ -927,7 +1013,14 @@
     const hw = ar.HANDWRITTEN_SAMPLES || [];
     const sub = ar.SUBNOTES_INDEX || [];
     const Shots = window.CivilShots;
-    let tab = 'hw', q = S().getQueryParam('q'), cat = '', onlyWithShots = false, onlyWithPdf = false, subLimit = 80;
+    const passer = D().passer || { VOLUMES: [], TERMS: [], TOP25: [], TYPES: {} };
+    const passerVolMap = {};
+    (passer.VOLUMES || []).forEach(v => { passerVolMap[v.id] = v; });
+    const initTabParam = S().getQueryParam('tab');
+    let tab = (initTabParam === 'passer' || initTabParam === 'hw' || initTabParam === 'sub' || initTabParam === 'vault') ? initTabParam : 'passer';
+    let q = S().getQueryParam('q'), cat = '', onlyWithShots = false, onlyWithPdf = false, subLimit = 80;
+    let pVol = '', pLimit = 80, pSubTab = 'volumes';
+    let top25Done = S().loadJSON('civil_pe_passer_top25_v1', {});
     let pasteTargetKey = '';
     let allShots = [];
     let customCards = [];
@@ -995,7 +1088,132 @@
 
       const hasRaw = (x) => !!(x.pdfUrl || (x.imageUrls && x.imageUrls.length));
       const pdfCount = hw.filter(hasRaw).length;
-      if (tab === 'hw') {
+      if (tab === 'passer') {
+        const coreVols = (passer.VOLUMES || []).filter(v => v.group === '핵심 패키지');
+        const termVols = (passer.VOLUMES || []).filter(v => v.group === '용어 1~9권');
+        const filteredTerms = (passer.TERMS || []).filter(pt => {
+          if (pVol && pt.v !== pVol) return false;
+          if (ql && !`${pt.t} ${pt.v} ${pt.c} p.${pt.p}`.toLowerCase().includes(ql)) return false;
+          return true;
+        });
+        const filteredTop25 = (passer.TOP25 || []).filter(item => !ql || `${item.n} ${item.field} ${item.q} ${item.kw}`.toLowerCase().includes(ql));
+        const doneCnt = Object.values(top25Done).filter(Boolean).length;
+        const essayPdf = passerVolMap['p-essay'] ? passerVolMap['p-essay'].url : '#';
+
+        html = `
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+            <button type="button" class="sb-btn ${pSubTab==='volumes'?'sb-btn-primary':''}" data-psub="volumes">원본 자료 16종</button>
+            <button type="button" class="sb-btn ${pSubTab==='terms'?'sb-btn-primary':''}" data-psub="terms">용어 1~9권 색인 (${(passer.TERMS||[]).length})</button>
+            <button type="button" class="sb-btn ${pSubTab==='top25'?'sb-btn-primary':''}" data-psub="top25">중요 25문제 체크 (${doneCnt}/25)</button>
+          </div>
+        `;
+
+        if (pSubTab === 'volumes' && !ql) {
+          html += `
+            <h2 class="sb-h2" style="margin-top:6px">핵심 패키지 (7종)</h2>
+            <div class="sb-grid-2" style="margin-bottom:20px">
+              ${coreVols.map(v => `
+                <div class="sb-card">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+                    <span class="sb-badge accent">${S().esc(v.code)}</span>
+                    <span class="sb-badge">${S().esc(v.size)}</span>
+                  </div>
+                  <h3 class="sb-h3" style="margin:4px 0"><a href="${S().esc(v.url)}" target="_blank" rel="noopener">${S().esc(v.title)} ↗</a></h3>
+                  <p style="font-size:0.84rem;color:var(--muted);margin:0 0 10px">${S().esc(v.desc)}</p>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <a href="${S().esc(v.url)}" target="_blank" rel="noopener" class="sb-btn sb-btn-primary" style="min-height:32px;padding:4px 12px;font-size:0.8rem">드라이브 바로보기 ↗</a>
+                    ${v.id === 'p-types' ? `<a href="05-answer-strategy.html#sec-passer-types" class="sb-btn" style="min-height:32px;padding:4px 10px;font-size:0.78rem">05장 공식표 보기 →</a>` : ''}
+                    ${v.id === 'p-top25' ? `<button type="button" class="sb-btn" data-psub="top25" style="min-height:32px;padding:4px 10px;font-size:0.78rem">25문제 체크리스트 →</button>` : ''}
+                    ${v.id === 'p-mokcha' ? `<button type="button" class="sb-btn" data-psub="terms" style="min-height:32px;padding:4px 10px;font-size:0.78rem">911용어 색인 검색 →</button>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <h2 class="sb-h2">합격자 용어 서브노트 1~9권 (제1~16장 · 총 953p)</h2>
+            <div class="sb-grid-2">
+              ${termVols.map(v => {
+                const cnt = (passer.TERMS || []).filter(t => t.vid === v.id).length;
+                return `
+                  <div class="sb-card">
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+                      <span class="sb-badge blue">${S().esc(v.code)}</span>
+                      <span class="sb-badge">${S().esc(v.size)}</span>
+                      <span class="sb-badge green">색인 ${cnt}건</span>
+                    </div>
+                    <h3 class="sb-h3" style="margin:4px 0"><a href="${S().esc(v.url)}" target="_blank" rel="noopener">${S().esc(v.title)} ↗</a></h3>
+                    <p style="font-size:0.84rem;color:var(--muted);margin:0 0 10px">${S().esc(v.desc)}</p>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                      <a href="${S().esc(v.url)}" target="_blank" rel="noopener" class="sb-btn sb-btn-primary" style="min-height:32px;padding:4px 12px;font-size:0.8rem">PDF 열기 ↗</a>
+                      <button type="button" class="sb-btn" data-jump-vol="${S().esc(v.code)}" style="min-height:32px;padding:4px 10px;font-size:0.78rem">수록 용어 ${cnt}건 보기 →</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else if (pSubTab === 'top25') {
+          html += `
+            <div class="sb-callout" style="margin-bottom:14px">
+              <strong>21세기 토목시공기술사 중요 25문제</strong> — 학습 완료 체크 시 이 기기에 자동 저장됩니다.
+              <a href="${S().esc(essayPdf)}" target="_blank" rel="noopener" style="margin-left:8px;font-weight:700">01.서술(서브노트).pdf 열기 ↗</a>
+            </div>
+            <div style="display:grid;gap:10px">
+              ${filteredTop25.map(it => {
+                const checked = !!top25Done[it.n];
+                return `
+                  <div class="sb-card" style="padding:14px 16px;${checked ? 'border-color:var(--green-border, #2e7d32);opacity:0.92' : ''}">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+                      <div style="flex:1;min-width:220px">
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+                          <span class="sb-badge accent mono">#${String(it.n).padStart(2, '0')}</span>
+                          <span class="sb-badge blue">${S().esc(it.field)}</span>
+                          ${checked ? '<span class="sb-badge green">완료</span>' : ''}
+                        </div>
+                        <div style="font-weight:700;font-size:0.93rem;line-height:1.5">${S().esc(it.q)}</div>
+                      </div>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                        <a href="02-exam-bank.html?q=${encodeURIComponent(it.kw.split(' ')[0])}" class="sb-btn" style="min-height:32px;padding:4px 10px;font-size:0.78rem">관련 기출 →</a>
+                        <button type="button" class="sb-btn ${checked?'sb-btn-primary':''}" data-top25="${it.n}" style="min-height:32px;padding:4px 10px;font-size:0.78rem">${checked?'완료됨':'완료 체크'}</button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else {
+          const volOptions = ['용어 1권','용어 2권','용어 3권','용어 4권','용어 5권','용어 6권','용어 7권','용어 8권','용어 9권'];
+          html += `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+              <select id="p-vol-sel" class="sb-select">
+                <option value="">전체 권수 (${(passer.TERMS||[]).length}건)</option>
+                ${volOptions.map(vn => `<option value="${vn}" ${pVol===vn?'selected':''}>${vn}</option>`).join('')}
+              </select>
+              <span style="font-size:0.84rem;color:var(--muted)">검색 결과 <strong>${filteredTerms.length}</strong>건 · 클릭 시 해당 권수 PDF로 이동합니다</span>
+            </div>
+            <div class="sb-grid-2">
+              ${filteredTerms.slice(0, pLimit).map(pt => {
+                const vol = passerVolMap[pt.vid] || {};
+                return `
+                  <div class="sb-card" style="padding:12px 14px">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px">
+                      <div style="display:flex;gap:5px;flex-wrap:wrap">
+                        <span class="sb-badge blue">${S().esc(pt.v)}</span>
+                        <span class="sb-badge">${S().esc(pt.c)}</span>
+                        <span class="sb-badge accent mono">p.${pt.p}</span>
+                      </div>
+                      <a href="${S().esc(vol.url || '#')}" target="_blank" rel="noopener" class="sb-btn" style="min-height:28px;padding:2px 9px;font-size:0.75rem">PDF ↗</a>
+                    </div>
+                    <div style="font-weight:700;font-size:0.91rem">${S().esc(pt.t)}</div>
+                  </div>
+                `;
+              }).join('') || '<div class="sb-callout">조건에 맞는 합격자 용어가 없습니다.</div>'}
+            </div>
+            ${filteredTerms.length > pLimit ? `<div style="text-align:center;margin-top:16px"><button id="p-more" class="sb-btn">더 보기 (${pLimit} / ${filteredTerms.length})</button></div>` : ''}
+          `;
+        }
+      } else if (tab === 'hw') {
         const list = hw.map((x, idx) => ({ x, key: 'hw:' + (x.id || idx) })).filter(({ x, key }) => {
           if (cat && x.category !== cat) return false;
           if (onlyWithPdf && !hasRaw(x)) return false;
@@ -1134,6 +1352,7 @@
       root.innerHTML = `
         <div class="sb-tabs-row">
           <div class="sb-tabs" role="tablist">
+            <button class="sb-tab ${tab==='passer'?'active':''}" data-t="passer">합격자 자료 (${(passer.VOLUMES||[]).length}종)</button>
             <button class="sb-tab ${tab==='hw'?'active':''}" data-t="hw">수기답안 샘플 (${hw.length})</button>
             <button class="sb-tab ${tab==='sub'?'active':''}" data-t="sub">웹 서브노트 (${sub.length})</button>
             <button class="sb-tab ${tab==='vault'?'active':''}" data-t="vault">내 스샷 보관함 (${totalSavedCount})</button>
@@ -1145,7 +1364,7 @@
             <input id="c12-q" class="sb-input" value="${S().esc(q)}" placeholder="주제·회차·플랫폼·작성자 검색..." />
             ${tab === 'hw' ? `<select id="c12-cat" class="sb-select"><option value="">전체 (${hw.length})</option><option value="무료 공개" ${cat==='무료 공개'?'selected':''}>무료 공개</option><option value="유료 수기 답안집" ${cat==='유료 수기 답안집'?'selected':''}>유료 수기 답안집</option></select>` : ''}
             ${tab === 'hw' ? `<button type="button" id="c12-only-pdf" class="sb-btn ${onlyWithPdf?'sb-btn-primary':''}">원본 확보분만 (${pdfCount})</button>` : ''}
-            ${tab !== 'vault' ? `<button type="button" id="c12-only-shots" class="sb-btn ${onlyWithShots?'sb-btn-primary':''}">스샷 첨부됨만</button>` : ''}
+            ${(tab === 'hw' || tab === 'sub') ? `<button type="button" id="c12-only-shots" class="sb-btn ${onlyWithShots?'sb-btn-primary':''}">스샷 첨부됨만</button>` : ''}
           </div>
         ` : ''}
         ${html}
@@ -1159,6 +1378,17 @@
       const opBtn = root.querySelector('#c12-only-pdf'); if (opBtn) opBtn.addEventListener('click', () => { onlyWithPdf = !onlyWithPdf; draw(); });
       const osBtn = root.querySelector('#c12-only-shots'); if (osBtn) osBtn.addEventListener('click', () => { onlyWithShots = !onlyWithShots; draw(); });
       const sm = root.querySelector('#sub-more'); if (sm) sm.addEventListener('click', () => { subLimit += 80; draw(); });
+      root.querySelectorAll('[data-psub]').forEach(b => b.addEventListener('click', () => { pSubTab = b.dataset.psub; draw(); }));
+      root.querySelectorAll('[data-jump-vol]').forEach(b => b.addEventListener('click', () => { pVol = b.dataset.jumpVol; pSubTab = 'terms'; pLimit = 80; draw(); }));
+      const pvs = root.querySelector('#p-vol-sel'); if (pvs) pvs.addEventListener('change', e => { pVol = e.target.value; pLimit = 80; draw(); });
+      const pm = root.querySelector('#p-more'); if (pm) pm.addEventListener('click', () => { pLimit += 80; draw(); });
+      root.querySelectorAll('[data-top25]').forEach(b => b.addEventListener('click', () => {
+        const num = b.dataset.top25;
+        top25Done[num] = !top25Done[num];
+        S().saveJSON('civil_pe_passer_top25_v1', top25Done);
+        S().bumpDaily(1);
+        draw();
+      }));
 
       // Upload files per card
       root.querySelectorAll('[data-upload-key]').forEach(inp => {
