@@ -140,11 +140,20 @@
     const hwByQk = {};
     hwList.forEach(h => { if (h.qk) hwByQk[h.qk] = h; });
 
+    // Concepts & model answers (TERM_ANSWERS 130, ESSAY_ANSWERS 48, SUBCAT_ANSWERS 144, INITIAL_NOTES 40, SVG_DIAGRAMS 12)
+    const concepts = D().concepts || {};
+    const termAns = concepts.TERM_ANSWERS || {};
+    const essayAns = concepts.ESSAY_ANSWERS || {};
+    const subcatAns = concepts.SUBCAT_ANSWERS || {};
+    const initNotes = concepts.INITIAL_NOTES || [];
+    const svgDiagrams = concepts.SVG_DIAGRAMS || {};
+
     // Pre-tokenize handwritten samples for smart topic-based cross-linking
     const STOP = new Set([
       '답안지','양식','손글씨','서브노트','수기답안','수기','사진','원본','무료','공개','실전',
       '정리','요약','대책','관리','시공','공법','문제점','원인','특징','개요','방안','방법',
-      '주의사항','유의사항','일반','기준','검토','종류','분류','비교','적용','설계','현장','건설공사'
+      '주의사항','유의사항','일반','기준','검토','종류','분류','비교','적용','설계','현장','건설공사',
+      '발생','방지','저감','향상','확보','절차','고려사항','유의','착안사항','및','시','의'
     ]);
     const hwTokens = hwList.map(h => {
       const cleanTitle = String(h.title || '').replace(/\(.*?\)/g, ' ');
@@ -152,6 +161,34 @@
       const shortTitle = cleanTitle.trim().slice(0, 22);
       return { hw: h, tokens: [...new Set(raw)], shortTitle };
     });
+
+    // Pre-tokenize INITIAL_NOTES (40 deep notes + SVG diagrams) for question-to-note matching
+    const noteTokens = initNotes.map(n => {
+      const cleanTitle = String(n.title || '').replace(/\(.*?\)/g, ' ');
+      const raw = cleanTitle.split(/[\s·,/+&:()\[\]-]+/).map(s => s.trim()).filter(s => s.length >= 2 && !STOP.has(s));
+      return { note: n, cat: String(n.category || ''), tokens: [...new Set(raw)] };
+    });
+    const noteCache = {};
+    function findRelatedNote(r, qk) {
+      if (noteCache[qk] !== undefined) return noteCache[qk];
+      const hay = `${r[4] || ''} ${r[6] || ''}`.toLowerCase();
+      let best = null, bestScore = 0;
+      for (const entry of noteTokens) {
+        let score = 0;
+        for (const tok of entry.tokens) {
+          if (hay.includes(tok.toLowerCase())) score += (tok.length >= 3 ? 2 : 1);
+        }
+        if (score >= 3 && entry.cat && r[3] && (entry.cat.includes(r[3]) || r[3].includes(entry.cat.split('·')[0]))) {
+          score += 1;
+        }
+        if (score >= 3 && score > bestScore) {
+          bestScore = score;
+          best = entry.note;
+        }
+      }
+      noteCache[qk] = best;
+      return best;
+    }
 
     const passerData = D().passer || {};
     const passerVolMap = {};
@@ -174,6 +211,30 @@
       }
       passerCache[qk] = hits;
       return hits;
+    }
+
+    // Match passer TOP25 essential essays
+    const top25Tokens = (passerData.TOP25 || []).map(item => {
+      const raw = `${item.q || ''} ${item.kw || ''}`.split(/[\s·,/+&:()\[\]-]+/).map(s => s.trim()).filter(s => s.length >= 2 && !STOP.has(s));
+      return { item, tokens: [...new Set(raw)] };
+    });
+    const top25Cache = {};
+    function findTop25(r, qk) {
+      if (top25Cache[qk] !== undefined) return top25Cache[qk];
+      const hay = `${r[4] || ''} ${r[6] || ''}`.toLowerCase();
+      let best = null, bestScore = 0;
+      for (const entry of top25Tokens) {
+        let score = 0;
+        for (const tok of entry.tokens) {
+          if (hay.includes(tok.toLowerCase())) score += (tok.length >= 3 ? 2 : 1);
+        }
+        if (score >= 4 && score > bestScore) {
+          bestScore = score;
+          best = entry.item;
+        }
+      }
+      top25Cache[qk] = best;
+      return best;
     }
 
     const relCache = {};
@@ -200,10 +261,119 @@
       return res;
     }
 
+    function getExactAnswer(r, qk, pNum) {
+      if (pNum === '1') {
+        const t = termAns[`${r[0]}-${r[2]}`];
+        if (Array.isArray(t) && t.length) return { kind: 'term', steps: t };
+      } else {
+        const e = essayAns[qk];
+        if (Array.isArray(e) && e.length) return { kind: 'essay', steps: e };
+      }
+      return null;
+    }
+
+    function formatCloze(text) {
+      return S().esc(String(text || '')).replace(/\{\{([^}]+)\}\}/g, '<span class="sb-bank-ans-cloze">$1</span>').replace(/\n/g, '<br/>');
+    }
+
+    function buildAnswerHtml(r, qk, pNum, hw, rels, pHits) {
+      const exact = getExactAnswer(r, qk, pNum);
+      const sub = subcatAns[r[4]];
+      const relNote = findRelatedNote(r, qk);
+      const top25 = findTop25(r, qk);
+      const isTerm = pNum === '1';
+      const stepLabels = isTerm
+        ? ['1. 정의·개요', '2. 메커니즘·특성', '3. 시공·품질기준', '4. 현장관리·차별화']
+        : ['1. 개요·정의', '2. 문제점·발생원인', '3. 공법·시공기준', '4. 도해·결론(차별화)'];
+
+      const parts = [];
+
+      if (exact) {
+        parts.push(`
+          <div>
+            <div class="sb-bank-ans-head">
+              <span>문항 전용 모범답안 (${isTerm ? '1교시 용어 1쪽 구성' : '2~4교시 서술 3쪽 구성'})</span>
+              <span class="sb-badge accent">정밀 모범답안</span>
+            </div>
+            <div class="sb-bank-ans-steps" style="margin-top:6px">
+              ${exact.steps.map((st, idx) => `
+                <div class="sb-bank-ans-step">
+                  <div class="sb-bank-ans-step-lbl">${stepLabels[idx] || `${idx + 1}. 핵심 내용`}</div>
+                  <div>${S().esc(st)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `);
+      }
+
+      if (Array.isArray(sub) && sub.length >= 3) {
+        parts.push(`
+          <div>
+            <div class="sb-bank-ans-head">
+              <span>${exact ? `세부유형 핵심 기준 보강 (${S().esc(r[4])})` : `핵심 정답 가이드 · ${S().esc(r[4])}`}</span>
+              ${!exact ? `<span class="sb-badge">유형 핵심정답</span>` : ''}
+            </div>
+            <div class="sb-bank-ans-sub" style="margin-top:6px">
+              <div class="sb-bank-ans-sub-row"><span class="sb-bank-ans-sub-k">핵심 정의</span><span>${S().esc(sub[0])}</span></div>
+              <div class="sb-bank-ans-sub-row"><span class="sb-bank-ans-sub-k">기준·공법</span><span>${S().esc(sub[1])}</span></div>
+              <div class="sb-bank-ans-sub-row"><span class="sb-bank-ans-sub-k">현장·차별화</span><span>${S().esc(sub[2])}</span></div>
+            </div>
+          </div>
+        `);
+      }
+
+      if (relNote) {
+        const svgHtml = (relNote.diagramKey && svgDiagrams[relNote.diagramKey]) ? `<div class="sb-bank-ans-svg">${svgDiagrams[relNote.diagramKey]}</div>` : '';
+        parts.push(`
+          <div>
+            <div class="sb-bank-ans-head">
+              <span>연계 심화 서브노트 · ${S().esc(relNote.title)}</span>
+              <a href="06-core-concepts.html?q=${encodeURIComponent(relNote.title.slice(0, 12))}" class="sb-bank-hw-btn" style="min-height:24px;padding:2px 8px;font-size:0.72rem">06장 자세히 보기 →</a>
+            </div>
+            <div class="sb-bank-ans-step" style="margin-top:6px">
+              <div style="color:var(--muted);font-size:0.8rem;margin-bottom:4px">${S().esc(relNote.summary || '')}</div>
+              <div>${formatCloze(relNote.content || '')}</div>
+              ${svgHtml}
+            </div>
+          </div>
+        `);
+      }
+
+      if (hw && hw.summary) {
+        parts.push(`
+          <div class="sb-bank-ans-step">
+            <div class="sb-bank-ans-step-lbl">공개 수기답안 요약 (${S().esc(hw.author || hw.platform || '')})</div>
+            <div>${S().esc(hw.summary)}</div>
+          </div>
+        `);
+      }
+
+      const typeLine = isTerm
+        ? '1교시 용어 대제목 공식: 1.정의(개요) → 2.특징·종류(모식도) → 3.원인·대책·시공유의사항 → 4.현장적용(차별화)'
+        : '2~4교시 서술 대제목 공식: 1.개요 → 2.분류·메커니즘(도해) → 3.원인·문제점 → 4.대책·시공관리(표) → 5.결론·현장사례';
+      const essayVol = passerVolMap['p-essay'];
+      const memoVol = passerVolMap['p-memo'];
+      const diagVol = passerVolMap['p-diagrams'];
+
+      parts.push(`
+        <div class="sb-bank-ans-foot">
+          <span style="width:100%;color:var(--ink-soft)">${typeLine}</span>
+          <a href="05-answer-strategy.html#sec-passer-types" class="sb-bank-hw-btn">합격자 문제풀이 공식표 →</a>
+          ${top25 && essayVol ? `<a href="${S().esc(essayVol.url)}" target="_blank" rel="noopener" class="sb-bank-hw-btn pdf">합격자 중요 25문제 #${top25.n} · 서술 서브노트 ↗</a>` : (essayVol && !isTerm ? `<a href="${S().esc(essayVol.url)}" target="_blank" rel="noopener" class="sb-bank-hw-btn rel">합격자 서술 서브노트 PDF ↗</a>` : '')}
+          ${memoVol ? `<a href="${S().esc(memoVol.url)}" target="_blank" rel="noopener" class="sb-bank-hw-btn">03.필수암기 PDF ↗</a>` : ''}
+          ${diagVol ? `<a href="${S().esc(diagVol.url)}" target="_blank" rel="noopener" class="sb-bank-hw-btn">그림모음 PDF ↗</a>` : ''}
+        </div>
+      `);
+
+      return parts.join('');
+    }
+
     const cats = [...new Set(bank.map(r => r[3]))];
     const rounds = [...new Set(bank.map(r => r[0]))].sort((a, b) => b - a);
     let progress = S().loadJSON(S().KEYS.BANK, {});
-    let q = S().getQueryParam('q'), cat = '', round = '', period = '', page = 1, mockMode = false, hwOnly = false;
+    let q = S().getQueryParam('q'), cat = '', round = '', period = '', page = 1, mockMode = false, hwOnly = false, exactOnly = false, expandAll = false;
+    const openAnswers = new Set();
     const pageSize = 30;
     let shotsByKey = {};
     let pendingAttachQk = '';
@@ -270,6 +440,11 @@
           if (round && String(r[0]) !== round) return false;
           if (period && r[1] !== period) return false;
           if (ql && !`${r[0]} ${r[3]} ${r[4]} ${r[5]} ${r[6]}`.toLowerCase().includes(ql)) return false;
+          if (exactOnly) {
+            const pNum = String(r[1]).replace(/\D/g, '');
+            const qk = `제${r[0]}회-${pNum}-${r[2]}`;
+            if (!getExactAnswer(r, qk, pNum)) return false;
+          }
           if (hwOnly) {
             const pNum = String(r[1]).replace(/\D/g, '');
             const qk = `제${r[0]}회-${pNum}-${r[2]}`;
@@ -285,17 +460,22 @@
       page = Math.min(page, totalPages);
       const slice = mockMode ? rows : rows.slice((page - 1) * pageSize, page * pageSize);
 
+      // Lookup map for lazy answer rendering on toggle
+      const rowMetaByQk = {};
+
       root.innerHTML = `
         <div class="sb-toolbar">
           <input id="b-q" class="sb-input" value="${S().esc(q)}" placeholder="문항·키워드 검색 (예: 액상화, 한중콘크리트, 보강토)..." />
           <select id="b-cat" class="sb-select"><option value="">전체 분야</option>${cats.map(c => `<option value="${S().esc(c)}" ${cat===c?'selected':''}>${S().esc(c)}</option>`).join('')}</select>
           <select id="b-round" class="sb-select"><option value="">전체 회차 (${rounds.length}회)</option>${rounds.map(r => `<option value="${r}" ${round===String(r)?'selected':''}>제${r}회</option>`).join('')}</select>
           <select id="b-per" class="sb-select"><option value="">전체 교시</option>${['1교시','2교시','3교시','4교시'].map(p => `<option value="${p}" ${period===p?'selected':''}>${p}</option>`).join('')}</select>
+          <button type="button" id="b-exactonly" class="sb-btn ${exactOnly?'sb-btn-primary':''}">정밀 모범답안만</button>
           <button type="button" id="b-hwonly" class="sb-btn ${hwOnly?'sb-btn-primary':''}">수기답안만</button>
+          <button type="button" id="b-expandall" class="sb-btn ${expandAll?'sb-btn-primary':''}">${expandAll ? '정답 모두 접기' : '정답 모두 펼치기'}</button>
           <button type="button" id="b-mock" class="sb-btn ${mockMode?'sb-btn-primary':''}">${mockMode ? '전체 목록 복귀' : '랜덤 모의고사'}</button>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;font-size:0.84rem;color:var(--muted)">
-          <span>${mockMode ? '실전 랜덤 모의고사 (1교시 13문 + 서술 6문)' : `검색 결과 ${rows.length.toLocaleString()}문항`}</span>
+          <span>${mockMode ? '실전 랜덤 모의고사 (1교시 13문 + 서술 6문)' : `검색 결과 ${rows.length.toLocaleString()}문항 · 문항을 클릭하면 정답·답안 가이드가 열립니다`}</span>
           ${!mockMode ? `<div style="display:flex;gap:6px;align-items:center"><button class="sb-btn" id="b-prev" ${page<=1?'disabled':''}>이전</button><span class="mono">${page} / ${totalPages}</span><button class="sb-btn" id="b-next" ${page>=totalPages?'disabled':''}>다음</button></div>` : ''}
         </div>
         <div style="display:flex;flex-direction:column;gap:10px">
@@ -306,13 +486,17 @@
             const hw = hwByQk[qk];
             const rels = hw ? [] : findRelatedHw(r, qk);
             const pHits = findPasserTerms(r, qk);
+            const exact = getExactAnswer(r, qk, pNum);
             const myShots = shotsByKey['bank:' + qk] || [];
+            const isOpen = expandAll || openAnswers.has(qk);
+            rowMetaByQk[qk] = { r, pNum, hw, rels, pHits };
             return `
-              <div class="sb-card" style="padding:14px 16px">
+              <div class="sb-card" style="padding:14px 16px" data-card-qk="${qk}">
                 <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px">
                   <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
                     <span class="sb-badge accent mono">제${r[0]}회 (${r[7] || ''}) · ${S().esc(r[1])} ${r[2]}번</span>
                     <span class="sb-badge">${S().esc(r[3])} / ${S().esc(r[4])}</span>
+                    ${exact ? `<span class="sb-badge blue">모범답안</span>` : ''}
                     ${myShots.length ? `<span class="sb-badge blue">내 수기 ${myShots.length}장</span>` : ''}
                   </div>
                   <div style="display:flex;gap:4px">
@@ -321,8 +505,13 @@
                     `).join('')}
                   </div>
                 </div>
-                <div style="font-size:0.95rem;font-weight:600">${S().esc(r[6])}</div>
+                <button type="button" class="sb-bank-q-btn" data-toggle-ans="${qk}" aria-expanded="${isOpen ? 'true' : 'false'}">
+                  <span>${S().esc(r[6])}</span>
+                  <span class="sb-bank-q-chev">${isOpen ? '정답 접기 ▴' : '정답 보기 ▾'}</span>
+                </button>
+                <div class="sb-bank-ans-panel" data-ans-panel="${qk}" ${isOpen ? '' : 'hidden'}>${isOpen ? buildAnswerHtml(r, qk, pNum, hw, rels, pHits) : ''}</div>
                 <div class="sb-bank-hw-row">
+                  <button type="button" class="sb-bank-hw-btn ans" data-toggle-ans="${qk}">${isOpen ? '정답 접기 ▴' : (exact ? '모범답안 보기 ▾' : '핵심정답 보기 ▾')}</button>
                   ${hw ? (hw.pdfUrl
                     ? `<a href="${S().esc(hw.pdfUrl)}" target="_blank" rel="noopener" class="sb-bank-hw-btn pdf">수기답안 PDF 바로보기 ↗</a><a href="${S().esc(hw.url)}" target="_blank" rel="noopener" class="sb-bank-hw-btn">원본 릴 ↗</a>`
                     : `<a href="${S().esc(hw.url)}" target="_blank" rel="noopener" class="sb-bank-hw-btn pdf">공개 수기답안 ↗</a>`) : ''}
@@ -357,12 +546,48 @@
       root.querySelector('#b-cat').addEventListener('change', e => { cat = e.target.value; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-round').addEventListener('change', e => { round = e.target.value; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-per').addEventListener('change', e => { period = e.target.value; page = 1; mockMode = false; draw(); });
+      root.querySelector('#b-exactonly').addEventListener('click', () => { exactOnly = !exactOnly; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-hwonly').addEventListener('click', () => { hwOnly = !hwOnly; page = 1; mockMode = false; draw(); });
+      root.querySelector('#b-expandall').addEventListener('click', () => {
+        expandAll = !expandAll;
+        if (!expandAll) openAnswers.clear();
+        draw();
+      });
       root.querySelector('#b-mock').addEventListener('click', () => { mockMode = !mockMode; draw(); });
       const prev = root.querySelector('#b-prev'), next = root.querySelector('#b-next');
       if (prev) prev.addEventListener('click', () => { if (page > 1) { page--; draw(); window.scrollTo(0, 0); } });
       if (next) next.addEventListener('click', () => { if (page < totalPages) { page++; draw(); window.scrollTo(0, 0); } });
       root.querySelectorAll('[data-qk]').forEach(b => b.addEventListener('click', () => setStatus(b.dataset.qk, b.dataset.st)));
+      root.querySelectorAll('[data-toggle-ans]').forEach(btn => btn.addEventListener('click', () => {
+        const qk = btn.dataset.toggleAns;
+        const card = root.querySelector(`[data-card-qk="${CSS.escape(qk)}"]`);
+        if (!card) return;
+        const panel = card.querySelector(`[data-ans-panel="${CSS.escape(qk)}"]`);
+        const meta = rowMetaByQk[qk];
+        if (!panel || !meta) return;
+        const willOpen = panel.hidden;
+        if (willOpen) {
+          if (!panel.innerHTML) {
+            panel.innerHTML = buildAnswerHtml(meta.r, qk, meta.pNum, meta.hw, meta.rels, meta.pHits);
+          }
+          panel.hidden = false;
+          openAnswers.add(qk);
+        } else {
+          panel.hidden = true;
+          openAnswers.delete(qk);
+        }
+        const qBtn = card.querySelector('.sb-bank-q-btn');
+        if (qBtn) {
+          qBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          const chev = qBtn.querySelector('.sb-bank-q-chev');
+          if (chev) chev.textContent = willOpen ? '정답 접기 ▴' : '정답 보기 ▾';
+        }
+        const pillBtn = card.querySelector('.sb-bank-hw-btn.ans');
+        if (pillBtn) {
+          const hasExact = !!getExactAnswer(meta.r, qk, meta.pNum);
+          pillBtn.textContent = willOpen ? '정답 접기 ▴' : (hasExact ? '모범답안 보기 ▾' : '핵심정답 보기 ▾');
+        }
+      }));
       root.querySelectorAll('[data-attach-qk]').forEach(b => b.addEventListener('click', () => {
         pendingAttachQk = b.dataset.attachQk;
         fileInput.click();
