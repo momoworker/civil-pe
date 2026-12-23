@@ -1769,3 +1769,146 @@ html.sb-focus-mode .sb-main {
   );
   border-top: 4px solid var(--accent);
 }
+
+/* v4.14 — SRS Flashcard Active Typing & Enriched Answer */
+.sb-flash-type-wrap {
+  max-width: 720px;
+  margin: 14px auto 0;
+  text-align: left;
+}
+.sb-flash-textarea {
+  width: 100%;
+  min-height: 92px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 0.94rem;
+  line-height: 1.65;
+  resize: vertical;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.sb-flash-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.sb-flash-eval {
+  max-width: 740px;
+  margin: 16px auto 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  text-align: left;
+}
+.sb-flash-eval-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.sb-flash-my-ans {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-elev);
+  border: 1px dashed var(--border);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  margin-bottom: 10px;
+  color: var(--text-2);
+}
+.sb-kw-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.sb-kw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.sb-kw-chip.hit {
+  background: var(--green-soft);
+  color: var(--green-text);
+  border: 1px solid var(--green-border);
+}
+.sb-kw-chip.miss {
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  border: 1px solid var(--amber-border);
+}
+.sb-flash-rich {
+  max-width: 740px;
+  margin: 14px auto 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sb-flash-sec {
+  padding: 12px 15px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border-soft);
+  font-size: 0.89rem;
+  line-height: 1.68;
+}
+.sb-flash-sec-lbl {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--accent-text);
+  margin-bottom: 4px;
+  letter-spacing: -0.01em;
+}
+.sb-flash-notes-ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.sb-flash-notes-ul li {
+  margin-bottom: 3px;
+}
+.sb-flash-rel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+.sb-flash-rel-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-soft);
+  font-size: 0.83rem;
+  text-align: left;
+}
+.sb-flash-rel-jump {
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sb-flash-rel-jump:hover {
+  background: var(--accent);
+  color: #fff;
+}

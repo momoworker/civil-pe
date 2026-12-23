@@ -727,10 +727,105 @@
     const terms = ref.GLOSSARY_DB || [];
     const termById = {};
     const termByName = {};
-    terms.forEach(t => {
+    const termIdxByName = {};
+    terms.forEach((t, i) => {
       termById[t.id] = t;
-      termByName[String(t.term || '').trim().toLowerCase()] = t;
+      const key = String(t.term || '').trim().toLowerCase();
+      termByName[key] = t;
+      termIdxByName[key] = i;
     });
+
+    // Optional enrichment sources (passer 911 terms + bank 2,418 exam questions)
+    const passerData = D().passer || {};
+    const passerVolMap = {};
+    (passerData.VOLUMES || []).forEach(v => { passerVolMap[v.id] = v; });
+    const passerTerms = (passerData.TERMS || []).map(pt => ({
+      pt,
+      core: String(pt.t || '').replace(/\(.*?\)/g, ' ').trim().toLowerCase(),
+    })).filter(x => x.core.length >= 2);
+    const bankRows = (D().bank && D().bank.BANK_DATA) || [];
+
+    const enrichCache = {};
+    function getCardEnrichment(cur) {
+      if (enrichCache[cur.id]) return enrichCache[cur.id];
+      const cleanName = String(cur.term || '').replace(/\(.*?\)/g, '').trim().toLowerCase();
+      // 1) Related terms with full definitions
+      const relatedDetails = (cur.related || []).map(name => {
+        const key = String(name || '').trim().toLowerCase();
+        const found = termByName[key];
+        return {
+          name,
+          def: found ? found.definition : '',
+          jumpIdx: termIdxByName[key] !== undefined ? termIdxByName[key] : -1,
+        };
+      });
+      // 2) Matching passer subnote volume/page
+      let passerHit = null;
+      if (cleanName.length >= 2) {
+        for (const item of passerTerms) {
+          if (item.core.includes(cleanName) || (item.core.length >= 3 && cleanName.includes(item.core))) {
+            passerHit = { pt: item.pt, vol: passerVolMap[item.pt.vid] || {} };
+            break;
+          }
+        }
+      }
+      // 3) Matching recent past exam appearances
+      const examHits = [];
+      if (cleanName.length >= 2 && bankRows.length) {
+        for (let i = 0; i < bankRows.length; i++) {
+          const r = bankRows[i];
+          if (String(r[6] || '').toLowerCase().includes(cleanName)) {
+            examHits.push({ round: r[0], period: r[1], qNo: r[2], text: r[6] });
+            if (examHits.length >= 3) break;
+          }
+        }
+      }
+      const res = { relatedDetails, passerHit, examHits };
+      enrichCache[cur.id] = res;
+      return res;
+    }
+
+    // Extract core keywords from a term for active typing self-check
+    const EVAL_STOP = new Set([
+      '현상','방법','상태','기준','특성','영향','발생','적용','사용','관리','시공','구조','토목','건설','경우','이상','이하',
+      '통해','대한','따른','위한','되는','하는','있는','있다','이다','한다','으로','에서','이다','구조다','된다','커진다','작아진다','유리하다','나타내는','기본','말한다'
+    ]);
+    function extractEvalKeywords(cur) {
+      const src = [cur.definition || '', cur.mechanism || '', ...(cur.notes || [])].join(' ');
+      const raw = src
+        .replace(/[^가-힣A-Za-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .map(w => w.trim())
+        .map(w => w.replace(/(은|는|이|가|을|를|의|에|에서|으로|로|와|과|도|만|부터|까지|이다|하다|된다|한다)$/, ''))
+        .filter(w => w.length >= 2 && !EVAL_STOP.has(w) && !/^\d+$/.test(w));
+      const uniq = [];
+      const seen = new Set();
+      for (const w of raw) {
+        const lw = w.toLowerCase();
+        if (!seen.has(lw)) {
+          seen.add(lw);
+          uniq.push(w);
+        }
+        if (uniq.length >= 8) break;
+      }
+      return uniq;
+    }
+
+    function evaluateTypedAnswer(cur, typed) {
+      const cleanTyped = String(typed || '').trim().toLowerCase().replace(/\s+/g, '');
+      const kws = extractEvalKeywords(cur);
+      const hits = [], misses = [];
+      kws.forEach(kw => {
+        const lk = kw.toLowerCase();
+        if (cleanTyped.includes(lk) || (lk.length >= 3 && cleanTyped.includes(lk.slice(0, -1)))) {
+          hits.push(kw);
+        } else {
+          misses.push(kw);
+        }
+      });
+      const pct = kws.length ? Math.round((hits.length / kws.length) * 100) : 0;
+      return { kws, hits, misses, pct };
+    }
 
     // Precompute reverse-related map & keyword tokens for smart hard-mode distractors
     const QUIZ_STOP = new Set(['현상','방법','상태','기준','특성','영향','발생','적용','사용','관리','시공','구조','토목','건설','지반','콘크리트','경우','이상','이하','통해','대한','따른','위한','되는','하는','있는','있다','이다','한다']);
@@ -791,13 +886,11 @@
         let overlap = 0;
         tTokens.forEach(tok => { if (cTokens.has(tok)) overlap++; });
         score += Math.min(overlap * 3, 18);
-        // Tiny jitter so repeated retries vary slightly among top confusables
         score += Math.random() * 2.5;
         scored.push({ cand, score });
       }
 
       scored.sort((a, b) => b.score - a.score);
-      // Take top 6 most confusable candidates and sample 3 for variety without losing difficulty
       const topPool = scored.slice(0, 6).map(x => x.cand);
       return topPool.sort(() => Math.random() - 0.5).slice(0, 3);
     }
@@ -809,7 +902,6 @@
         const escaped = cleanTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         out = out.replace(new RegExp(escaped, 'gi'), '( ? )');
       }
-      // Mask parenthetical formula/abbreviation giveaways like (w=Ww/Ws×100) or (NATM)
       out = out.replace(/\(([^)]{1,26})\)/g, (full, inner) => {
         if (/[=×÷/]|^[A-Za-z0-9\s,.-]{1,14}$/.test(inner.trim())) return '( ? )';
         return full;
@@ -821,7 +913,6 @@
       if (!isHard) {
         return { promptText: target.definition, promptKind: '정의' };
       }
-      // In hard mode, mix mechanism/application prompts (40%) with masked definition prompts (60%)
       const hasMech = target.mechanism && target.mechanism.length >= 18;
       const useMech = hasMech && Math.random() < 0.4;
       if (useMech) {
@@ -843,6 +934,7 @@
     let mode = ['flash', 'quiz', 'essay'].includes(saved.mode) ? saved.mode : 'flash';
     let idx = Number.isFinite(saved.idx) && saved.idx >= 0 ? saved.idx : 0;
     let flipped = false;
+    let flashTyped = '';
     let quizScore = Number.isFinite(saved.quizScore) ? saved.quizScore : 0;
     let quizTotal = Number.isFinite(saved.quizTotal) ? saved.quizTotal : 0;
     let quizHard = saved.quizHard === undefined ? true : !!saved.quizHard;
@@ -943,23 +1035,49 @@
       draw();
     }
 
-    function rateFlash(days) {
+    function submitFlashTyping() {
       const cur = terms[idx % terms.length];
-      srs[cur.id] = { due: Date.now() + days * 86400000, count: ((srs[cur.id] && srs[cur.id].count) || 0) + 1 };
-      S().saveJSON(S().KEYS.SRS, srs);
-      S().bumpDaily(1);
-      idx = (idx + 1) % terms.length;
+      if (cur && flashTyped.trim()) {
+        srs[cur.id] = { ...(srs[cur.id] || {}), lastTyped: flashTyped.trim(), updatedAt: Date.now() };
+        S().saveJSON(S().KEYS.SRS, srs);
+      }
+      flipped = true;
+      draw();
+    }
+
+    function moveFlash(newIdx) {
+      idx = ((newIdx % terms.length) + terms.length) % terms.length;
       flipped = false;
+      flashTyped = '';
       saveCh04State();
       draw();
+    }
+
+    function rateFlash(days) {
+      const cur = terms[idx % terms.length];
+      srs[cur.id] = {
+        ...(srs[cur.id] || {}),
+        due: Date.now() + days * 86400000,
+        count: ((srs[cur.id] && srs[cur.id].count) || 0) + 1,
+        ...(flashTyped.trim() ? { lastTyped: flashTyped.trim() } : {}),
+      };
+      S().saveJSON(S().KEYS.SRS, srs);
+      S().bumpDaily(1);
+      moveFlash(idx + 1);
     }
 
     if (!window.__civilCh04KeyBound) {
       window.__civilCh04KeyBound = true;
       document.addEventListener('keydown', (e) => {
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-        if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.metaKey || e.ctrlKey || e.altKey) return;
         if (document.body.dataset.chapter !== '04') return;
+        // Ctrl+Enter inside flashcard textarea submits & flips
+        if (tag === 'textarea' && e.target.id === 'f-typed' && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          submitFlashTyping();
+          return;
+        }
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.metaKey || e.ctrlKey || e.altKey) return;
         if (mode === 'quiz' && quiz) {
           if (quiz.picked === null && ['1', '2', '3', '4'].includes(e.key)) {
             e.preventDefault();
@@ -972,12 +1090,12 @@
         } else if (mode === 'flash' && terms.length) {
           if (e.key === ' ' || e.key === 'Enter') {
             e.preventDefault();
-            if (!flipped) { flipped = true; draw(); }
+            if (!flipped) submitFlashTyping();
           } else if (flipped && e.key === '1') { e.preventDefault(); rateFlash(1); }
           else if (flipped && e.key === '2') { e.preventDefault(); rateFlash(3); }
           else if (flipped && e.key === '3') { e.preventDefault(); rateFlash(7); }
-          else if (e.key === 'ArrowRight') { e.preventDefault(); idx = (idx + 1) % terms.length; flipped = false; saveCh04State(); draw(); }
-          else if (e.key === 'ArrowLeft') { e.preventDefault(); idx = (idx - 1 + terms.length) % terms.length; flipped = false; saveCh04State(); draw(); }
+          else if (e.key === 'ArrowRight') { e.preventDefault(); moveFlash(idx + 1); }
+          else if (e.key === 'ArrowLeft') { e.preventDefault(); moveFlash(idx - 1); }
         }
       });
     }
@@ -994,31 +1112,109 @@
         idx = safeIdx;
         const cur = terms[safeIdx];
         const rec = srs[cur.id];
+        const enrich = flipped ? getCardEnrichment(cur) : null;
+        const evalRes = (flipped && flashTyped.trim()) ? evaluateTypedAnswer(cur, flashTyped) : null;
+        const prevTyped = (rec && rec.lastTyped) ? rec.lastTyped : '';
+
         body = `
           <div class="sb-card sb-flash-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:0.78rem;color:var(--muted)">
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <span class="sb-badge accent">${S().esc(cur.category)}</span>
                 <span class="sb-badge mono">${safeIdx + 1} / ${terms.length}</span>
-                ${rec ? `<span class="sb-badge green">학습 ${rec.count || 1}회</span>` : ''}
+                ${rec && rec.count ? `<span class="sb-badge green">학습 ${rec.count}회</span>` : ''}
               </div>
               <span class="mono">오늘 목표 ${todayCnt} / 20</span>
             </div>
             <div class="sb-study-progress-bar"><div class="sb-study-progress-fill" style="width:${dailyPct}%"></div></div>
-            <h2 style="font-size:1.75rem;margin:18px 0 8px;letter-spacing:-0.02em">${S().esc(cur.term)}</h2>
-            ${cur.en ? `<div class="mono" style="font-size:0.86rem;color:var(--muted);margin-bottom:18px">${S().esc(cur.en)}</div>` : ''}
+            <h2 style="font-size:1.75rem;margin:16px 0 6px;letter-spacing:-0.02em">${S().esc(cur.term)}</h2>
+            ${cur.en ? `<div class="mono" style="font-size:0.86rem;color:var(--muted);margin-bottom:14px">${S().esc(cur.en)}</div>` : ''}
             ${flipped ? `
-              <div class="sb-callout" style="text-align:left;max-width:660px;margin:18px auto;border-radius:14px;background:var(--bg)">
-                <p style="margin:0 0 8px"><strong>정의:</strong> ${S().esc(cur.definition)}</p>
-                ${cur.mechanism ? `<p style="margin:0;color:var(--text-2)"><strong>메커니즘:</strong> ${S().esc(cur.mechanism)}</p>` : ''}
+              ${evalRes ? `
+                <div class="sb-flash-eval">
+                  <div class="sb-flash-eval-head">
+                    <span>내 타이핑 답안 · 핵심 키워드 반영률 <span style="color:var(--accent)">${evalRes.pct}%</span> (${evalRes.hits.length}/${evalRes.kws.length})</span>
+                    <button type="button" class="sb-btn" id="f-retype" style="min-height:26px;padding:2px 10px;font-size:0.75rem">다시 써보기</button>
+                  </div>
+                  <div class="sb-flash-my-ans">${S().esc(flashTyped.trim())}</div>
+                  <div class="sb-kw-row">
+                    ${evalRes.hits.map(k => `<span class="sb-kw-chip hit">✓ ${S().esc(k)}</span>`).join('')}
+                    ${evalRes.misses.map(k => `<span class="sb-kw-chip miss">○ ${S().esc(k)}</span>`).join('')}
+                  </div>
+                </div>
+              ` : (prevTyped ? `
+                <div class="sb-flash-eval" style="padding:10px 14px">
+                  <div class="sb-flash-eval-head" style="margin-bottom:4px"><span>이전 내 타이핑 메모</span></div>
+                  <div style="font-size:0.84rem;color:var(--text-2);white-space:pre-wrap">${S().esc(prevTyped)}</div>
+                </div>
+              ` : '')}
+
+              <div class="sb-flash-rich">
+                <div class="sb-flash-sec">
+                  <div class="sb-flash-sec-lbl">1. 핵심 정의 (1교시 개요)</div>
+                  <div>${S().esc(cur.definition)}</div>
+                </div>
+                ${cur.mechanism ? `
+                  <div class="sb-flash-sec">
+                    <div class="sb-flash-sec-lbl">2. 공학적 메커니즘 · 특성</div>
+                    <div>${S().esc(cur.mechanism)}</div>
+                  </div>
+                ` : ''}
+                ${(cur.notes && cur.notes.length) ? `
+                  <div class="sb-flash-sec">
+                    <div class="sb-flash-sec-lbl">3. 현장 적용 · 시공 핵심 포인트</div>
+                    <ul class="sb-flash-notes-ul">${cur.notes.map(n => `<li>${S().esc(n)}</li>`).join('')}</ul>
+                  </div>
+                ` : ''}
+                ${(enrich && enrich.relatedDetails.length) ? `
+                  <div class="sb-flash-sec">
+                    <div class="sb-flash-sec-lbl">4. 비교 · 연관 용어 (대비 암기)</div>
+                    <div class="sb-flash-rel-list">
+                      ${enrich.relatedDetails.map(rel => `
+                        <div class="sb-flash-rel-item">
+                          ${rel.jumpIdx >= 0
+                            ? `<button type="button" class="sb-flash-rel-jump" data-jump-idx="${rel.jumpIdx}" title="이 카드로 이동">${S().esc(rel.name)} →</button>`
+                            : `<span class="sb-badge">${S().esc(rel.name)}</span>`}
+                          <span>${S().esc(rel.def || '연관 핵심 용어')}</span>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+                ${(enrich && (enrich.passerHit || enrich.examHits.length)) ? `
+                  <div class="sb-flash-sec" style="display:flex;flex-direction:column;gap:8px">
+                    <div class="sb-flash-sec-lbl">5. 기출 출제 이력 & 합격자 자료 연결</div>
+                    ${enrich.examHits.length ? `
+                      <div style="display:flex;flex-wrap:wrap;gap:6px">
+                        ${enrich.examHits.map(eh => `<span class="sb-badge mono">제${eh.round}회 ${S().esc(eh.period)} ${eh.qNo}번</span>`).join('')}
+                      </div>
+                    ` : ''}
+                    <div style="display:flex;flex-wrap:wrap;gap:6px">
+                      ${enrich.passerHit && enrich.passerHit.vol.url ? `<a href="${S().esc(enrich.passerHit.vol.url)}" target="_blank" rel="noopener" class="sb-bank-hw-btn pdf">합격자 ${S().esc(enrich.passerHit.pt.v)} p.${enrich.passerHit.pt.p} 바로열기 ↗</a>` : ''}
+                      <a href="02-exam-bank.html?q=${encodeURIComponent(cur.term)}" class="sb-bank-hw-btn">02장 기출·모범답안 검색 →</a>
+                    </div>
+                  </div>
+                ` : ''}
               </div>
+
               <div style="display:flex;justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap">
                 <button class="sb-btn" data-rate="1"><span class="sb-kbd">1</span> 다시 (1일)</button>
                 <button class="sb-btn" data-rate="3"><span class="sb-kbd">2</span> 보통 (3일)</button>
                 <button class="sb-btn sb-btn-primary" data-rate="7"><span class="sb-kbd">3</span> 완벽 (7일)</button>
               </div>
-            ` : `<button class="sb-btn sb-btn-primary" id="f-flip" style="margin-top:16px;padding:10px 24px">정답 확인 <span class="sb-kbd" style="margin-left:6px;background:rgba(255,255,255,0.2);color:#fff;border-color:rgba(255,255,255,0.35)">Space</span></button>`}
-            <div style="display:flex;justify-content:center;gap:8px;margin-top:22px;padding-top:14px;border-top:1px solid var(--border-soft);flex-wrap:wrap">
+            ` : `
+              <div class="sb-flash-type-wrap">
+                <textarea id="f-typed" class="sb-flash-textarea" placeholder="정답을 보기 전에 내 말로 정의·메커니즘·시공 포인트를 직접 타이핑해 보세요... (Ctrl+Enter로 채점·정답 확인)">${S().esc(flashTyped)}</textarea>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px">
+                  <span style="font-size:0.78rem;color:var(--muted)"><span class="sb-kbd">Ctrl+Enter</span> 키워드 자동 채점 · ${prevTyped ? '이전 작성 메모 있음' : '입력 없이 바로 확인도 가능'}</span>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <button class="sb-btn" id="f-flip-quick">바로 확인</button>
+                    <button class="sb-btn sb-btn-primary" id="f-flip">채점 · 정답 확인</button>
+                  </div>
+                </div>
+              </div>
+            `}
+            <div style="display:flex;justify-content:center;gap:8px;margin-top:20px;padding-top:14px;border-top:1px solid var(--border-soft);flex-wrap:wrap">
               <button class="sb-btn" id="f-prev">← 이전 카드</button>
               <button class="sb-btn" id="f-next">다음 카드 →</button>
               <button class="sb-btn" id="f-reset">1번으로</button>
@@ -1125,14 +1321,23 @@
         saveCh04State();
         draw();
       }));
+      const typedEl = root.querySelector('#f-typed');
+      if (typedEl) {
+        typedEl.addEventListener('input', () => { flashTyped = typedEl.value; });
+      }
       const flipBtn = root.querySelector('#f-flip');
-      if (flipBtn) flipBtn.addEventListener('click', () => { flipped = true; draw(); });
+      if (flipBtn) flipBtn.addEventListener('click', submitFlashTyping);
+      const flipQuickBtn = root.querySelector('#f-flip-quick');
+      if (flipQuickBtn) flipQuickBtn.addEventListener('click', () => { flipped = true; draw(); });
+      const retypeBtn = root.querySelector('#f-retype');
+      if (retypeBtn) retypeBtn.addEventListener('click', () => { flipped = false; draw(); const el = root.querySelector('#f-typed'); if (el) el.focus(); });
+      root.querySelectorAll('[data-jump-idx]').forEach(b => b.addEventListener('click', () => moveFlash(parseInt(b.dataset.jumpIdx, 10))));
       const prevBtn = root.querySelector('#f-prev');
-      if (prevBtn) prevBtn.addEventListener('click', () => { idx = (idx - 1 + terms.length) % terms.length; flipped = false; saveCh04State(); draw(); });
+      if (prevBtn) prevBtn.addEventListener('click', () => moveFlash(idx - 1));
       const nextBtn = root.querySelector('#f-next');
-      if (nextBtn) nextBtn.addEventListener('click', () => { idx = (idx + 1) % terms.length; flipped = false; saveCh04State(); draw(); });
+      if (nextBtn) nextBtn.addEventListener('click', () => moveFlash(idx + 1));
       const resetBtn = root.querySelector('#f-reset');
-      if (resetBtn) resetBtn.addEventListener('click', () => { idx = 0; flipped = false; saveCh04State(); draw(); });
+      if (resetBtn) resetBtn.addEventListener('click', () => moveFlash(0));
       root.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => rateFlash(parseInt(b.dataset.rate, 10))));
       root.querySelectorAll('[data-qopt]').forEach(b => b.addEventListener('click', () => selectQuizOption(parseInt(b.dataset.qopt, 10))));
       const qn = root.querySelector('#q-next');
