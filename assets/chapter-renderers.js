@@ -341,10 +341,12 @@
       }
 
       if (hw && hw.summary) {
+        const hwAns = (D().hwAnswers || {})[hw.id] || null;
         parts.push(`
           <div class="sb-bank-ans-step">
             <div class="sb-bank-ans-step-lbl">공개 수기답안 요약 (${S().esc(hw.author || hw.platform || '')})</div>
             <div>${S().esc(hw.summary)}</div>
+            ${hwAns && hwAns.answer ? `<details class="sb-hw-ans"><summary>손글씨 답안 텍스트로 보기${hwAns.status === 'partial' ? ' · 일부 판독' : ''}</summary><div class="sb-hw-ans-body">${S().esc(hwAns.answer)}</div>${hwAns.note ? `<div class="sb-hw-ans-note">${S().esc(hwAns.note)}</div>` : ''}</details>` : ''}
           </div>
         `);
       }
@@ -1943,6 +1945,7 @@
           const copyLbl = handleMatch ? '계정' : '링크';
           const imgs = Array.isArray(x.imageUrls) ? x.imageUrls : [];
           const primaryHref = x.pdfUrl || (imgs[0] ? imgs[0].url : x.url);
+          const hwAns = (D().hwAnswers || {})[x.id] || null;
           return `
             <div class="sb-card" data-drop-key="${S().esc(key)}">
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
@@ -1958,6 +1961,12 @@
               <h3 class="sb-h3" style="margin:4px 0"><a href="${S().esc(primaryHref)}" target="_blank" rel="noopener">${S().esc(x.title)} ↗</a></h3>
               <div style="font-size:0.78rem;color:var(--muted);margin-bottom:6px">${S().esc(x.author)} · 확인일 ${S().esc(x.checkedAt || '')}</div>
               <p style="font-size:0.85rem;margin:0">${S().esc(x.summary)}</p>
+              ${hwAns && hwAns.answer ? `
+                <details class="sb-hw-ans">
+                  <summary>손글씨 답안 텍스트로 보기${hwAns.status === 'partial' ? ' · 일부 판독' : ''}</summary>
+                  <div class="sb-hw-ans-body">${S().esc(hwAns.answer)}</div>
+                  ${hwAns.note ? `<div class="sb-hw-ans-note">${S().esc(hwAns.note)}</div>` : ''}
+                </details>` : ''}
               ${x.pdfUrl ? `
                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
                   <a href="${S().esc(x.pdfUrl)}" target="_blank" rel="noopener" class="sb-btn sb-btn-primary" style="min-height:32px;padding:4px 12px;font-size:0.8rem">PDF 바로보기 ↗</a>
