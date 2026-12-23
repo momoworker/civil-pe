@@ -736,7 +736,6 @@
     let quizScore = Number.isFinite(saved.quizScore) ? saved.quizScore : 0;
     let quizTotal = Number.isFinite(saved.quizTotal) ? saved.quizTotal : 0;
     let wrongQueue = (saved.wrongQueue && typeof saved.wrongQueue === 'object' && !Array.isArray(saved.wrongQueue)) ? { ...saved.wrongQueue } : {};
-    // Remove any stale IDs no longer in GLOSSARY_DB
     Object.keys(wrongQueue).forEach(id => { if (!termById[id]) delete wrongQueue[id]; });
     let wrongOnly = !!saved.wrongOnly && Object.keys(wrongQueue).length > 0;
     let lastTermId = '';
@@ -761,7 +760,6 @@
       const wrongIds = Object.keys(wrongQueue);
       if (!wrongIds.length) wrongOnly = false;
 
-      // 1) Wrong-only drill mode
       if (wrongOnly && wrongIds.length) {
         const sorted = wrongIds
           .filter(id => wrongIds.length === 1 || id !== lastTermId)
@@ -770,7 +768,6 @@
         return { target: termById[pickId], isRetry: true, missCount: (wrongQueue[pickId] && wrongQueue[pickId].miss) || 1 };
       }
 
-      // 2) Normal mode: automatically re-serve any due wrong question (dueAfter <= quizTotal)
       const dueIds = wrongIds
         .filter(id => id !== lastTermId && ((wrongQueue[id] && wrongQueue[id].dueAfter) || 0) <= quizTotal)
         .sort((a, b) => (wrongQueue[a].dueAfter || 0) - (wrongQueue[b].dueAfter || 0));
@@ -779,7 +776,6 @@
         return { target: termById[pickId], isRetry: true, missCount: (wrongQueue[pickId] && wrongQueue[pickId].miss) || 1 };
       }
 
-      // 3) Random term (avoid repeating immediate previous term)
       let target = terms[Math.floor(Math.random() * terms.length)];
       for (let tries = 0; tries < 8 && terms.length > 1 && target.id === lastTermId; tries++) {
         target = terms[Math.floor(Math.random() * terms.length)];
@@ -802,36 +798,110 @@
     }
     let quiz = terms.length ? nextQuiz() : null;
 
+    function selectQuizOption(i) {
+      if (!quiz || quiz.picked !== null || !quiz.opts[i]) return;
+      quiz.picked = i;
+      quizTotal++;
+      const isCorrect = quiz.opts[i].id === quiz.target.id;
+      if (isCorrect) {
+        quizScore++;
+        if (wrongQueue[quiz.target.id]) {
+          delete wrongQueue[quiz.target.id];
+          quiz.resolvedResult = 'graduated';
+          if (!Object.keys(wrongQueue).length) wrongOnly = false;
+          S().toast('오답 극복! 오답 대기열에서 해제되었습니다.');
+        }
+      } else {
+        const prev = wrongQueue[quiz.target.id] || { miss: 0 };
+        wrongQueue[quiz.target.id] = {
+          miss: (prev.miss || 0) + 1,
+          dueAfter: quizTotal + 3,
+          lastMissedAt: Date.now(),
+        };
+        quiz.resolvedResult = 'missed';
+      }
+      S().bumpDaily(1);
+      saveCh04State();
+      draw();
+    }
+
+    function rateFlash(days) {
+      const cur = terms[idx % terms.length];
+      srs[cur.id] = { due: Date.now() + days * 86400000, count: ((srs[cur.id] && srs[cur.id].count) || 0) + 1 };
+      S().saveJSON(S().KEYS.SRS, srs);
+      S().bumpDaily(1);
+      idx = (idx + 1) % terms.length;
+      flipped = false;
+      saveCh04State();
+      draw();
+    }
+
+    // Keyboard shortcuts for effortless desk-style studying
+    if (!window.__civilCh04KeyBound) {
+      window.__civilCh04KeyBound = true;
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (document.body.dataset.chapter !== '04') return;
+        if (mode === 'quiz' && quiz) {
+          if (quiz.picked === null && ['1', '2', '3', '4'].includes(e.key)) {
+            e.preventDefault();
+            selectQuizOption(parseInt(e.key, 10) - 1);
+          } else if (quiz.picked !== null && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            quiz = nextQuiz();
+            draw();
+          }
+        } else if (mode === 'flash' && terms.length) {
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            if (!flipped) { flipped = true; draw(); }
+          } else if (flipped && e.key === '1') { e.preventDefault(); rateFlash(1); }
+          else if (flipped && e.key === '2') { e.preventDefault(); rateFlash(3); }
+          else if (flipped && e.key === '3') { e.preventDefault(); rateFlash(7); }
+          else if (e.key === 'ArrowRight') { e.preventDefault(); idx = (idx + 1) % terms.length; flipped = false; saveCh04State(); draw(); }
+          else if (e.key === 'ArrowLeft') { e.preventDefault(); idx = (idx - 1 + terms.length) % terms.length; flipped = false; saveCh04State(); draw(); }
+        }
+      });
+    }
+
     function draw() {
       const wrongIds = Object.keys(wrongQueue);
       const wrongCount = wrongIds.length;
+      const todayCnt = S().getTodayCount ? S().getTodayCount() : 0;
+      const dailyPct = Math.min(100, Math.round((todayCnt / 20) * 100));
       let body = '';
+
       if (mode === 'flash' && terms.length) {
         const safeIdx = ((idx % terms.length) + terms.length) % terms.length;
         idx = safeIdx;
         const cur = terms[safeIdx];
         const rec = srs[cur.id];
         body = `
-          <div class="sb-card" style="text-align:center;padding:34px 24px">
-            <div style="margin-bottom:10px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap">
-              <span class="sb-badge accent">${S().esc(cur.category)}</span>
-              <span class="sb-badge mono">${safeIdx + 1} / ${terms.length}</span>
-              ${rec ? `<span class="sb-badge green">학습 ${rec.count || 1}회</span>` : ''}
+          <div class="sb-card sb-flash-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:0.78rem;color:var(--muted)">
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <span class="sb-badge accent">${S().esc(cur.category)}</span>
+                <span class="sb-badge mono">${safeIdx + 1} / ${terms.length}</span>
+                ${rec ? `<span class="sb-badge green">학습 ${rec.count || 1}회</span>` : ''}
+              </div>
+              <span class="mono">오늘 목표 ${todayCnt} / 20</span>
             </div>
-            <h2 style="font-size:1.55rem;margin:8px 0">${S().esc(cur.term)}</h2>
-            ${cur.en ? `<div class="mono" style="font-size:0.85rem;color:var(--muted);margin-bottom:16px">${S().esc(cur.en)}</div>` : ''}
+            <div class="sb-study-progress-bar"><div class="sb-study-progress-fill" style="width:${dailyPct}%"></div></div>
+            <h2 style="font-size:1.75rem;margin:18px 0 8px;letter-spacing:-0.02em">${S().esc(cur.term)}</h2>
+            ${cur.en ? `<div class="mono" style="font-size:0.86rem;color:var(--muted);margin-bottom:18px">${S().esc(cur.en)}</div>` : ''}
             ${flipped ? `
-              <div class="sb-callout" style="text-align:left;max-width:640px;margin:16px auto">
+              <div class="sb-callout" style="text-align:left;max-width:660px;margin:18px auto;border-radius:14px;background:var(--bg)">
                 <p style="margin:0 0 8px"><strong>정의:</strong> ${S().esc(cur.definition)}</p>
                 ${cur.mechanism ? `<p style="margin:0;color:var(--text-2)"><strong>메커니즘:</strong> ${S().esc(cur.mechanism)}</p>` : ''}
               </div>
-              <div style="display:flex;justify-content:center;gap:8px;margin-top:16px;flex-wrap:wrap">
-                <button class="sb-btn" data-rate="1">다시 (1일)</button>
-                <button class="sb-btn" data-rate="3">보통 (3일)</button>
-                <button class="sb-btn sb-btn-primary" data-rate="7">완벽 (7일)</button>
+              <div style="display:flex;justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap">
+                <button class="sb-btn" data-rate="1"><span class="sb-kbd">1</span> 다시 (1일)</button>
+                <button class="sb-btn" data-rate="3"><span class="sb-kbd">2</span> 보통 (3일)</button>
+                <button class="sb-btn sb-btn-primary" data-rate="7"><span class="sb-kbd">3</span> 완벽 (7일)</button>
               </div>
-            ` : `<button class="sb-btn sb-btn-primary" id="f-flip" style="margin-top:12px">정답 확인</button>`}
-            <div style="display:flex;justify-content:center;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--border-soft);flex-wrap:wrap">
+            ` : `<button class="sb-btn sb-btn-primary" id="f-flip" style="margin-top:16px;padding:10px 24px">정답 확인 <span class="sb-kbd" style="margin-left:6px;background:rgba(255,255,255,0.2);color:#fff;border-color:rgba(255,255,255,0.35)">Space</span></button>`}
+            <div style="display:flex;justify-content:center;gap:8px;margin-top:22px;padding-top:14px;border-top:1px solid var(--border-soft);flex-wrap:wrap">
               <button class="sb-btn" id="f-prev">← 이전 카드</button>
               <button class="sb-btn" id="f-next">다음 카드 →</button>
               <button class="sb-btn" id="f-reset">1번으로</button>
@@ -840,47 +910,56 @@
         `;
       } else if (mode === 'quiz' && quiz) {
         const isCorrectPicked = quiz.picked !== null && quiz.opts[quiz.picked].id === quiz.target.id;
+        const acc = quizTotal > 0 ? Math.round((quizScore / quizTotal) * 100) : 0;
         body = `
-          <div class="sb-card">
+          <div class="sb-card sb-quiz-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <span class="sb-badge blue">4지선다 용어 퀴즈</span>
+                <span class="sb-badge blue">${S().esc(quiz.target.category)}</span>
                 ${quiz.isRetry ? `<span class="sb-badge accent">오답 재출제 · ${quiz.missCount}회 오답</span>` : ''}
                 ${wrongOnly ? `<span class="sb-badge">오답 집중 모드</span>` : ''}
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                ${wrongCount > 0 ? `<button class="sb-btn ${wrongOnly ? 'sb-btn-primary' : ''}" id="q-wrong-only" style="padding:4px 10px;font-size:0.78rem">${wrongOnly ? `전체 출제로 복귀` : `오답 집중 복습 (${wrongCount})`}</button>` : ''}
-                <span class="mono" style="font-size:0.84rem;font-weight:700">점수: ${quizScore} / ${quizTotal}</span>
-                ${quizTotal > 0 ? `<button class="sb-btn" id="q-reset" style="padding:4px 10px;font-size:0.78rem">점수 초기화</button>` : ''}
+                ${wrongCount > 0 ? `<button class="sb-btn ${wrongOnly ? 'sb-btn-primary' : ''}" id="q-wrong-only" style="padding:5px 12px;font-size:0.78rem">${wrongOnly ? `전체 출제로 복귀` : `오답 집중 복습 (${wrongCount})`}</button>` : ''}
+                <span class="mono" style="font-size:0.84rem;font-weight:700">${quizScore} / ${quizTotal}${quizTotal > 0 ? ` (${acc}%)` : ''}</span>
+                ${quizTotal > 0 ? `<button class="sb-btn" id="q-reset" style="padding:4px 10px;font-size:0.76rem">초기화</button>` : ''}
               </div>
             </div>
-            <p style="font-size:1rem;font-weight:600;margin:0 0 16px">${S().esc(quiz.target.definition)}</p>
-            <div style="display:grid;gap:8px">
+            <div class="sb-study-progress-bar" title="오늘 학습 목표 진행률 (${todayCnt}/20)"><div class="sb-study-progress-fill" style="width:${dailyPct}%"></div></div>
+            <div class="sb-quiz-prompt">${S().esc(quiz.target.definition)}</div>
+            <div class="sb-quiz-grid">
               ${quiz.opts.map((o, i) => {
-                let style = '';
+                let cls = 'sb-quiz-opt';
                 if (quiz.picked !== null) {
-                  if (o.id === quiz.target.id) style = 'border-color:var(--green);background:var(--green-soft);color:var(--green-text)';
-                  else if (i === quiz.picked) style = 'border-color:var(--red);background:var(--red-soft);color:var(--red-text)';
+                  if (o.id === quiz.target.id) cls += ' is-correct';
+                  else if (i === quiz.picked) cls += ' is-wrong';
                 }
-                return `<button class="sb-btn" data-qopt="${i}" style="justify-content:flex-start;text-align:left;${style}">${i + 1}. ${S().esc(o.term)}</button>`;
+                return `<button type="button" class="${cls}" data-qopt="${i}" ${quiz.picked !== null ? 'disabled' : ''}><span class="sb-quiz-num">${i + 1}</span><span>${S().esc(o.term)}</span></button>`;
               }).join('')}
             </div>
             ${quiz.picked !== null ? `
-              <div class="sb-callout" style="margin-top:12px;font-size:0.84rem">
+              <div class="sb-callout" style="margin-top:16px;border-radius:14px;font-size:0.86rem">
                 ${isCorrectPicked
                   ? (quiz.resolvedResult === 'graduated'
                       ? `<strong>오답 극복!</strong> 이 용어는 오답 대기열에서 해제되었습니다.`
-                      : `<strong>정답입니다.</strong>`)
+                      : `<strong>정답입니다!</strong>`)
                   : `<strong>오답 등록:</strong> 틀린 문제 대기열에 저장되어 3문제 뒤(또는 오답 집중 복습 시) 다시 출제됩니다.`}
-                ${quiz.target.mechanism ? `<div style="margin-top:4px;color:var(--text-2)"><strong>핵심 원리:</strong> ${S().esc(quiz.target.mechanism)}</div>` : ''}
+                ${quiz.target.mechanism ? `<div style="margin-top:6px;color:var(--text-2)"><strong>핵심 원리:</strong> ${S().esc(quiz.target.mechanism)}</div>` : ''}
               </div>
               <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-                <span style="font-size:0.85rem;color:var(--muted)">카테고리: ${S().esc(quiz.target.category)}</span>
-                <button class="sb-btn sb-btn-primary" id="q-next">다음 문제</button>
+                <span class="sb-kbd-hint" style="margin:0"><span class="sb-kbd">Enter</span> 또는 <span class="sb-kbd">Space</span>로 다음 문제</span>
+                <button class="sb-btn sb-btn-primary" id="q-next" style="padding:9px 20px">다음 문제 →</button>
               </div>
-            ` : ''}
+            ` : `
+              <div class="sb-kbd-hint">
+                <span>키보드 단축키:</span>
+                <span><span class="sb-kbd">1</span>~<span class="sb-kbd">4</span> 바로 선택</span>
+                <span>·</span>
+                <span><span class="sb-kbd">Alt+F</span> 집중 공부 모드</span>
+              </div>
+            `}
             ${wrongCount > 0 ? `
-              <div style="margin-top:16px;padding-top:12px;border-top:1px dashed var(--border-soft)">
+              <div style="margin-top:18px;padding-top:14px;border-top:1px dashed var(--border-soft)">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
                   <span style="font-size:0.8rem;font-weight:700;color:var(--muted)">재출제 예정 오답 (${wrongCount}문항 · 맞히면 자동 해제)</span>
                   <button type="button" class="sb-btn" id="q-clear-wrong" style="min-height:26px;padding:2px 8px;font-size:0.74rem">오답 비우기</button>
@@ -899,7 +978,7 @@
         `;
       } else {
         body = `
-          <div class="sb-card" style="margin-bottom:16px">
+          <div class="sb-card" style="margin-bottom:16px;padding:22px 24px">
             <h3 class="sb-h3" style="margin-top:0">나만의 1·2교시 연습 답안 작성</h3>
             <input class="sb-input" id="es-title" placeholder="문제 제목 (예: 연약지반 압밀촉진공법 비교)" style="width:100%;margin-bottom:10px" value="${S().esc(draftTitle)}" />
             <textarea class="sb-textarea" id="es-body" placeholder="1. 개요&#10;2. 메커니즘 / 비교표&#10;3. 시공 시 유의사항">${S().esc(draftBody)}</textarea>
@@ -914,7 +993,7 @@
       root.innerHTML = `
         <div class="sb-tabs">
           <button class="sb-tab ${mode==='flash'?'active':''}" data-m="flash">SRS 플래시카드 (${terms.length})</button>
-          <button class="sb-tab ${mode==='quiz'?'active':''}" data-m="quiz">4지선다 퀴즈${wrongCount ? ` (오답 ${wrongCount})` : ''}</button>
+          <button class="sb-tab ${mode==='quiz'?'active':''}" data-m="quiz">4지선다 퀴즈${wrongCount ? ` · 오답 ${wrongCount}` : ''}</button>
           <button class="sb-tab ${mode==='essay'?'active':''}" data-m="essay">서술형 연습장 (${essays.length})</button>
         </div>
         ${body}
@@ -932,43 +1011,8 @@
       if (nextBtn) nextBtn.addEventListener('click', () => { idx = (idx + 1) % terms.length; flipped = false; saveCh04State(); draw(); });
       const resetBtn = root.querySelector('#f-reset');
       if (resetBtn) resetBtn.addEventListener('click', () => { idx = 0; flipped = false; saveCh04State(); draw(); });
-      root.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => {
-        const cur = terms[idx % terms.length];
-        srs[cur.id] = { due: Date.now() + parseInt(b.dataset.rate, 10) * 86400000, count: ((srs[cur.id] && srs[cur.id].count) || 0) + 1 };
-        S().saveJSON(S().KEYS.SRS, srs);
-        S().bumpDaily(1);
-        idx = (idx + 1) % terms.length;
-        flipped = false;
-        saveCh04State();
-        draw();
-      }));
-      root.querySelectorAll('[data-qopt]').forEach(b => b.addEventListener('click', () => {
-        if (quiz.picked !== null) return;
-        const i = parseInt(b.dataset.qopt, 10);
-        quiz.picked = i;
-        quizTotal++;
-        const isCorrect = quiz.opts[i].id === quiz.target.id;
-        if (isCorrect) {
-          quizScore++;
-          if (wrongQueue[quiz.target.id]) {
-            delete wrongQueue[quiz.target.id];
-            quiz.resolvedResult = 'graduated';
-            if (!Object.keys(wrongQueue).length) wrongOnly = false;
-            S().toast('오답 극복! 오답 대기열에서 해제되었습니다.');
-          }
-        } else {
-          const prev = wrongQueue[quiz.target.id] || { miss: 0 };
-          wrongQueue[quiz.target.id] = {
-            miss: (prev.miss || 0) + 1,
-            dueAfter: quizTotal + 3,
-            lastMissedAt: Date.now(),
-          };
-          quiz.resolvedResult = 'missed';
-        }
-        S().bumpDaily(1);
-        saveCh04State();
-        draw();
-      }));
+      root.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => rateFlash(parseInt(b.dataset.rate, 10))));
+      root.querySelectorAll('[data-qopt]').forEach(b => b.addEventListener('click', () => selectQuizOption(parseInt(b.dataset.qopt, 10))));
       const qn = root.querySelector('#q-next');
       if (qn) qn.addEventListener('click', () => { quiz = nextQuiz(); draw(); });
       const qwo = root.querySelector('#q-wrong-only');

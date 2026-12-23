@@ -33,6 +33,7 @@
     clock: '<svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
     ext: '<svg class="ui-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
     lock: '<svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    focus: '<svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
   };
 
   const KEYS = {
@@ -99,12 +100,27 @@
     }
   }
 
-  function bumpDaily(count) {
+  function getTodayKey() {
     const d = new Date();
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function getTodayCount() {
+    const daily = loadJSON(KEYS.DAILY, {});
+    return Number(daily[getTodayKey()] || 0);
+  }
+
+  function updateDailyPill() {
+    const el = document.getElementById('sb-daily-count');
+    if (el) el.textContent = `오늘 ${getTodayCount()}회`;
+  }
+
+  function bumpDaily(count) {
+    const key = getTodayKey();
     const daily = loadJSON(KEYS.DAILY, {});
     daily[key] = (daily[key] || 0) + (count || 1);
     saveJSON(KEYS.DAILY, daily);
+    updateDailyPill();
     if (window.CivilDriveSync) window.CivilDriveSync.scheduleAutoBackup();
   }
 
@@ -217,6 +233,8 @@
           <div id="sb-search-drop" class="sb-search-drop"></div>
         </div>
         <div class="sb-topbar-right">
+          <a href="${resolveHref('chapters/14-progress-backup.html')}" class="sb-daily-pill" title="오늘 학습 기록 보기"><span class="sb-daily-dot"></span><span id="sb-daily-count">오늘 ${getTodayCount()}회</span></a>
+          <button type="button" id="sb-focus-btn" class="sb-icon-btn" title="집중 공부 모드 (Alt+F)" aria-label="집중 공부 모드">${SVG.focus}<span style="font-size:0.78rem;font-weight:600">집중</span></button>
           <button type="button" id="sb-timer-toggle" class="sb-icon-btn" title="100분 시험 타이머" aria-label="100분 시험 타이머">${SVG.clock}<span id="sb-timer-mini" class="mono">100:00</span></button>
           <button type="button" id="sb-font-btn" class="sb-icon-btn" title="글꼴 크기 전환" aria-label="글꼴 크기 전환">가+</button>
           <button type="button" id="sb-theme-btn" class="sb-icon-btn" title="데이/나이트 모드 (Alt+D)" aria-label="테마 전환">${isDark ? SVG.sun : SVG.moon}</button>
@@ -330,6 +348,46 @@
         location.reload();
       });
     }
+    const focusBtn = document.getElementById('sb-focus-btn');
+    function applyFocusMode(on) {
+      document.documentElement.classList.toggle('sb-focus-mode', !!on);
+      if (focusBtn) focusBtn.classList.toggle('is-active', !!on);
+      try { localStorage.setItem('civil_pe_focus_v1', on ? '1' : '0'); } catch (_) {}
+    }
+    try {
+      if (localStorage.getItem('civil_pe_focus_v1') === '1') applyFocusMode(true);
+    } catch (_) {}
+    if (focusBtn) {
+      focusBtn.addEventListener('click', () => {
+        const next = !document.documentElement.classList.contains('sb-focus-mode');
+        applyFocusMode(next);
+        toast(next ? '집중 공부 모드를 켰습니다. (Alt+F로 해제)' : '기본 화면으로 돌아왔습니다.');
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.altKey && (e.key === 'f' || e.key === 'F')) {
+        e.preventDefault();
+        const next = !document.documentElement.classList.contains('sb-focus-mode');
+        applyFocusMode(next);
+      }
+    });
+    // Make chapter objectives box collapsible by default so study area sits above the fold
+    document.querySelectorAll('.sb-objectives').forEach((box) => {
+      const titleEl = box.querySelector('.sb-objectives-title');
+      if (!titleEl || box.dataset.collapsibleInit) return;
+      box.dataset.collapsibleInit = '1';
+      box.classList.add('sb-obj-collapsible', 'is-collapsed');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sb-obj-toggle-btn';
+      btn.innerHTML = `<span>${esc(titleEl.textContent || '이 장에서 다루는 것')}</span><span class="sb-obj-chev">펼치기 ▾</span>`;
+      titleEl.replaceWith(btn);
+      btn.addEventListener('click', () => {
+        const collapsed = box.classList.toggle('is-collapsed');
+        const chev = btn.querySelector('.sb-obj-chev');
+        if (chev) chev.textContent = collapsed ? '펼치기 ▾' : '접기 ▴';
+      });
+    });
 
     // Font size cycle
     document.getElementById('sb-font-btn').addEventListener('click', () => {
@@ -493,7 +551,7 @@
   }
 
   window.CivilShell = {
-    CHAPTERS, SVG, KEYS, esc, renderMathText, loadJSON, saveJSON, bumpDaily, toast, mdToHtml, dday, buildToc,
+    CHAPTERS, SVG, KEYS, esc, renderMathText, loadJSON, saveJSON, bumpDaily, getTodayCount, toast, mdToHtml, dday, buildToc,
     getQueryParam: (k) => new URLSearchParams(window.location.search).get(k) || '',
   };
 
