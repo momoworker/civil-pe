@@ -726,7 +726,117 @@
     const ref = D().reference || {};
     const terms = ref.GLOSSARY_DB || [];
     const termById = {};
-    terms.forEach(t => { termById[t.id] = t; });
+    const termByName = {};
+    terms.forEach(t => {
+      termById[t.id] = t;
+      termByName[String(t.term || '').trim().toLowerCase()] = t;
+    });
+
+    // Precompute reverse-related map & keyword tokens for smart hard-mode distractors
+    const QUIZ_STOP = new Set(['현상','방법','상태','기준','특성','영향','발생','적용','사용','관리','시공','구조','토목','건설','지반','콘크리트','경우','이상','이하','통해','대한','따른','위한','되는','하는','있는','있다','이다','한다']);
+    function extractQuizTokens(t) {
+      const text = `${t.term || ''} ${t.definition || ''} ${t.mechanism || ''}`;
+      return [...new Set(
+        text.replace(/[^가-힣A-Za-z0-9\s]/g, ' ')
+          .split(/\s+/)
+          .map(w => w.trim().toLowerCase())
+          .filter(w => w.length >= 2 && !QUIZ_STOP.has(w))
+      )];
+    }
+    const tokenMap = {};
+    const reverseRelMap = {};
+    terms.forEach(t => {
+      tokenMap[t.id] = new Set(extractQuizTokens(t));
+      (t.related || []).forEach(relName => {
+        const matched = termByName[String(relName || '').trim().toLowerCase()];
+        if (matched && matched.id !== t.id) {
+          if (!reverseRelMap[matched.id]) reverseRelMap[matched.id] = new Set();
+          reverseRelMap[matched.id].add(t.id);
+        }
+      });
+    });
+
+    function getTermSuffix(name) {
+      const clean = String(name || '').replace(/\(.*?\)/g, '').trim();
+      return clean.length >= 2 ? clean.slice(-2) : clean;
+    }
+
+    function pickSmartDistractors(target, isHard) {
+      if (!isHard) {
+        const pool = terms.filter(t => t.id !== target.id && t.category === target.category);
+        const src = pool.length >= 3 ? pool : terms.filter(t => t.id !== target.id);
+        return src.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+      }
+
+      const directRelIds = new Set();
+      (target.related || []).forEach(relName => {
+        const m = termByName[String(relName || '').trim().toLowerCase()];
+        if (m && m.id !== target.id) directRelIds.add(m.id);
+      });
+      if (reverseRelMap[target.id]) {
+        reverseRelMap[target.id].forEach(id => { if (id !== target.id) directRelIds.add(id); });
+      }
+
+      const tTokens = tokenMap[target.id] || new Set();
+      const tSuffix = getTermSuffix(target.term);
+      const scored = [];
+
+      for (const cand of terms) {
+        if (cand.id === target.id) continue;
+        let score = 0;
+        if (directRelIds.has(cand.id)) score += 30;
+        if (cand.category === target.category) score += 10;
+        if (tSuffix && getTermSuffix(cand.term) === tSuffix) score += 7;
+        const cTokens = tokenMap[cand.id] || new Set();
+        let overlap = 0;
+        tTokens.forEach(tok => { if (cTokens.has(tok)) overlap++; });
+        score += Math.min(overlap * 3, 18);
+        // Tiny jitter so repeated retries vary slightly among top confusables
+        score += Math.random() * 2.5;
+        scored.push({ cand, score });
+      }
+
+      scored.sort((a, b) => b.score - a.score);
+      // Take top 6 most confusable candidates and sample 3 for variety without losing difficulty
+      const topPool = scored.slice(0, 6).map(x => x.cand);
+      return topPool.sort(() => Math.random() - 0.5).slice(0, 3);
+    }
+
+    function maskTargetHints(text, target) {
+      let out = String(text || '');
+      const cleanTerm = String(target.term || '').replace(/\(.*?\)/g, '').trim();
+      if (cleanTerm.length >= 2) {
+        const escaped = cleanTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        out = out.replace(new RegExp(escaped, 'gi'), '( ? )');
+      }
+      // Mask parenthetical formula/abbreviation giveaways like (w=Ww/Ws×100) or (NATM)
+      out = out.replace(/\(([^)]{1,26})\)/g, (full, inner) => {
+        if (/[=×÷/]|^[A-Za-z0-9\s,.-]{1,14}$/.test(inner.trim())) return '( ? )';
+        return full;
+      });
+      return out;
+    }
+
+    function buildQuizPrompt(target, isHard) {
+      if (!isHard) {
+        return { promptText: target.definition, promptKind: '정의' };
+      }
+      // In hard mode, mix mechanism/application prompts (40%) with masked definition prompts (60%)
+      const hasMech = target.mechanism && target.mechanism.length >= 18;
+      const useMech = hasMech && Math.random() < 0.4;
+      if (useMech) {
+        const extraNote = (Array.isArray(target.notes) && target.notes.length) ? ` ${target.notes[0]}` : '';
+        return {
+          promptText: maskTargetHints(`${target.mechanism}${extraNote}`, target),
+          promptKind: '원리·현장응용',
+        };
+      }
+      return {
+        promptText: maskTargetHints(target.definition, target),
+        promptKind: '핵심 정의 (힌트 가림)',
+      };
+    }
+
     let srs = S().loadJSON(S().KEYS.SRS, {});
     let essays = S().loadJSON(S().KEYS.ESSAYS, []);
     const saved = S().loadJSON(S().KEYS.CH04, {});
@@ -735,6 +845,7 @@
     let flipped = false;
     let quizScore = Number.isFinite(saved.quizScore) ? saved.quizScore : 0;
     let quizTotal = Number.isFinite(saved.quizTotal) ? saved.quizTotal : 0;
+    let quizHard = saved.quizHard === undefined ? true : !!saved.quizHard;
     let wrongQueue = (saved.wrongQueue && typeof saved.wrongQueue === 'object' && !Array.isArray(saved.wrongQueue)) ? { ...saved.wrongQueue } : {};
     Object.keys(wrongQueue).forEach(id => { if (!termById[id]) delete wrongQueue[id]; });
     let wrongOnly = !!saved.wrongOnly && Object.keys(wrongQueue).length > 0;
@@ -748,6 +859,7 @@
         idx,
         quizScore,
         quizTotal,
+        quizHard,
         wrongQueue,
         wrongOnly,
         draftTitle,
@@ -788,13 +900,19 @@
       const pickedInfo = pickNextTarget();
       const target = pickedInfo.target;
       lastTermId = target.id;
-      const wrongs = [];
-      while (wrongs.length < 3 && terms.length > 4) {
-        const cand = terms[Math.floor(Math.random() * terms.length)];
-        if (cand.id !== target.id && !wrongs.includes(cand)) wrongs.push(cand);
-      }
+      const wrongs = pickSmartDistractors(target, quizHard);
       const opts = [target, ...wrongs].sort(() => Math.random() - 0.5);
-      return { target, opts, picked: null, isRetry: pickedInfo.isRetry, missCount: pickedInfo.missCount, resolvedResult: '' };
+      const promptInfo = buildQuizPrompt(target, quizHard);
+      return {
+        target,
+        opts,
+        picked: null,
+        isRetry: pickedInfo.isRetry,
+        missCount: pickedInfo.missCount,
+        resolvedResult: '',
+        promptText: promptInfo.promptText,
+        promptKind: promptInfo.promptKind,
+      };
     }
     let quiz = terms.length ? nextQuiz() : null;
 
@@ -836,7 +954,6 @@
       draw();
     }
 
-    // Keyboard shortcuts for effortless desk-style studying
     if (!window.__civilCh04KeyBound) {
       window.__civilCh04KeyBound = true;
       document.addEventListener('keydown', (e) => {
@@ -909,24 +1026,27 @@
           </div>
         `;
       } else if (mode === 'quiz' && quiz) {
-        const isCorrectPicked = quiz.picked !== null && quiz.opts[quiz.picked].id === quiz.target.id;
+        const pickedOpt = quiz.picked !== null ? quiz.opts[quiz.picked] : null;
+        const isCorrectPicked = pickedOpt && pickedOpt.id === quiz.target.id;
         const acc = quizTotal > 0 ? Math.round((quizScore / quizTotal) * 100) : 0;
         body = `
           <div class="sb-card sb-quiz-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                 <span class="sb-badge blue">${S().esc(quiz.target.category)}</span>
+                <span class="sb-badge">${S().esc(quiz.promptKind)}</span>
                 ${quiz.isRetry ? `<span class="sb-badge accent">오답 재출제 · ${quiz.missCount}회 오답</span>` : ''}
                 ${wrongOnly ? `<span class="sb-badge">오답 집중 모드</span>` : ''}
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <button class="sb-btn ${quizHard ? 'sb-btn-primary' : ''}" id="q-hard-toggle" style="padding:5px 11px;font-size:0.78rem" title="유사 개념·동일 공종 보기 + 힌트 가림 + 원리 출제">${quizHard ? '고난도 (유사 보기)' : '기본 난이도'}</button>
                 ${wrongCount > 0 ? `<button class="sb-btn ${wrongOnly ? 'sb-btn-primary' : ''}" id="q-wrong-only" style="padding:5px 12px;font-size:0.78rem">${wrongOnly ? `전체 출제로 복귀` : `오답 집중 복습 (${wrongCount})`}</button>` : ''}
                 <span class="mono" style="font-size:0.84rem;font-weight:700">${quizScore} / ${quizTotal}${quizTotal > 0 ? ` (${acc}%)` : ''}</span>
                 ${quizTotal > 0 ? `<button class="sb-btn" id="q-reset" style="padding:4px 10px;font-size:0.76rem">초기화</button>` : ''}
               </div>
             </div>
             <div class="sb-study-progress-bar" title="오늘 학습 목표 진행률 (${todayCnt}/20)"><div class="sb-study-progress-fill" style="width:${dailyPct}%"></div></div>
-            <div class="sb-quiz-prompt">${S().esc(quiz.target.definition)}</div>
+            <div class="sb-quiz-prompt">${S().esc(quiz.promptText)}</div>
             <div class="sb-quiz-grid">
               ${quiz.opts.map((o, i) => {
                 let cls = 'sb-quiz-opt';
@@ -938,13 +1058,15 @@
               }).join('')}
             </div>
             ${quiz.picked !== null ? `
-              <div class="sb-callout" style="margin-top:16px;border-radius:14px;font-size:0.86rem">
+              <div class="sb-callout" style="margin-top:16px;border-radius:14px;font-size:0.86rem;line-height:1.65">
                 ${isCorrectPicked
                   ? (quiz.resolvedResult === 'graduated'
                       ? `<strong>오답 극복!</strong> 이 용어는 오답 대기열에서 해제되었습니다.`
                       : `<strong>정답입니다!</strong>`)
-                  : `<strong>오답 등록:</strong> 틀린 문제 대기열에 저장되어 3문제 뒤(또는 오답 집중 복습 시) 다시 출제됩니다.`}
-                ${quiz.target.mechanism ? `<div style="margin-top:6px;color:var(--text-2)"><strong>핵심 원리:</strong> ${S().esc(quiz.target.mechanism)}</div>` : ''}
+                  : `<strong>오답 등록:</strong> 3문제 뒤 다시 출제됩니다.`}
+                <div style="margin-top:6px"><strong>정답 (${S().esc(quiz.target.term)}${quiz.target.en ? ` · ${S().esc(quiz.target.en)}` : ''}):</strong> ${S().esc(quiz.target.definition)}</div>
+                ${quiz.target.mechanism ? `<div style="margin-top:4px;color:var(--text-2)"><strong>핵심 원리:</strong> ${S().esc(quiz.target.mechanism)}</div>` : ''}
+                ${!isCorrectPicked && pickedOpt ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border-soft);color:var(--red-text)"><strong>내가 고른 보기 (${S().esc(pickedOpt.term)}):</strong> ${S().esc(pickedOpt.definition)}</div>` : ''}
               </div>
               <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
                 <span class="sb-kbd-hint" style="margin:0"><span class="sb-kbd">Enter</span> 또는 <span class="sb-kbd">Space</span>로 다음 문제</span>
@@ -1015,6 +1137,14 @@
       root.querySelectorAll('[data-qopt]').forEach(b => b.addEventListener('click', () => selectQuizOption(parseInt(b.dataset.qopt, 10))));
       const qn = root.querySelector('#q-next');
       if (qn) qn.addEventListener('click', () => { quiz = nextQuiz(); draw(); });
+      const qht = root.querySelector('#q-hard-toggle');
+      if (qht) qht.addEventListener('click', () => {
+        quizHard = !quizHard;
+        saveCh04State();
+        quiz = nextQuiz();
+        S().toast(quizHard ? '고난도 (유사 개념·힌트 가림) 모드로 전환했습니다.' : '기본 난이도로 전환했습니다.');
+        draw();
+      });
       const qwo = root.querySelector('#q-wrong-only');
       if (qwo) qwo.addEventListener('click', () => {
         wrongOnly = !wrongOnly;
