@@ -1844,21 +1844,21 @@
       <section class="sb-card" id="sec-drive-sync" style="margin-bottom:20px;border-left:4px solid var(--accent)">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
           <h3 class="sb-h3" style="margin:0">구글 드라이브 PIN 동기화 (PC ↔ 모바일)</h3>
-          <span id="ds-badge" class="sb-badge ${cfg.pin ? 'green' : 'accent'}">${cfg.pin ? 'PIN 저장됨' : 'PIN 입력'}</span>
+          <span id="ds-badge" class="sb-badge ${cfg.autoSync ? 'green' : 'accent'}">${cfg.autoSync ? '양방향 자동동기화 켜짐' : '수동 동기화'}</span>
         </div>
         <p style="font-size:0.86rem;color:var(--muted);margin:0 0 14px">
-          Cloudflare 보안 프록시(<code>/api/sync</code>)로 중계되므로 별도 주소 입력 없이 <strong>PIN 번호</strong>만으로 내 구글 드라이브(<code>civil_pe_cloud_backup.json</code>)에 백업·복원됩니다. 사내망·행망에서도 그대로 동작합니다.
+          사이트 PIN 잠금을 해제하면 <strong>별도 PIN 재입력 없이 양방향 자동 동기화</strong>됩니다. 집·회사·모바일 어디서 열어도 최신 기록을 자동으로 불러오고, 학습할 때마다 구글 드라이브(<code>civil_pe_cloud_backup.json</code>)에 자동 저장됩니다.
         </p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px">
           <div style="flex:1;min-width:180px;max-width:260px">
             <label style="display:block;font-size:0.78rem;font-weight:700;color:var(--text-2);margin-bottom:4px">동기화 PIN 번호</label>
-            <input id="ds-pin" type="password" inputmode="numeric" maxlength="16" class="sb-input" style="width:100%" value="${S().esc(cfg.pin || '')}" placeholder="PIN 입력" autocomplete="off" />
+            <input id="ds-pin" type="password" inputmode="numeric" maxlength="16" class="sb-input" style="width:100%" value="${S().esc(cfg.pin || '')}" placeholder="세션 자동인증 (선택 입력)" autocomplete="off" />
           </div>
           <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;min-height:38px">
             <input type="checkbox" id="ds-rem" ${cfg.rememberPin ? 'checked' : ''} /> 이 기기에 PIN 기억
           </label>
           <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;min-height:38px">
-            <input type="checkbox" id="ds-auto" ${cfg.autoSync ? 'checked' : ''} /> 학습 시 자동 동기화
+            <input type="checkbox" id="ds-auto" ${cfg.autoSync ? 'checked' : ''} /> 양방향 자동 동기화 (열 때 자동 복원 + 학습 시 자동 백업)
           </label>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
@@ -1922,7 +1922,6 @@
     root.querySelector('#ds-ping').addEventListener('click', async () => {
       if (!Drive) return;
       const pin = persistDriveInputs();
-      if (!pin) return setStatus('PIN 번호를 입력해 주세요.', true);
       setStatus('구글 드라이브 연결 및 PIN 확인 중...', false);
       try {
         const res = await Drive.ping(pin);
@@ -1940,7 +1939,6 @@
     root.querySelector('#ds-save').addEventListener('click', async () => {
       if (!Drive) return;
       const pin = persistDriveInputs();
-      if (!pin) return setStatus('PIN 번호를 입력해 주세요.', true);
       setStatus('구글 드라이브에 백업 중...', false);
       try {
         const res = await Drive.backupStudy(pin, false);
@@ -1955,7 +1953,6 @@
     root.querySelector('#ds-load').addEventListener('click', async () => {
       if (!Drive) return;
       const pin = persistDriveInputs();
-      if (!pin) return setStatus('PIN 번호를 입력해 주세요.', true);
       setStatus('구글 드라이브에서 복원 중...', false);
       try {
         const res = await Drive.restoreStudy(pin);

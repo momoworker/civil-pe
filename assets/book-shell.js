@@ -45,6 +45,7 @@
     NOTES: 'civil_pe_user_notes_v1',
     GIST: 'civil_pe_gist_cfg_v1',
     CH04: 'civil_pe_ch04_v1',
+    PASSER_TOP25: 'civil_pe_passer_top25_v1',
   };
 
   function esc(s) {
@@ -92,6 +93,9 @@
 
   function saveJSON(key, val) {
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
+    if (window.CivilDriveSync && String(key || '').startsWith('civil_pe_') && key !== window.CivilDriveSync.CFG_KEY && key !== window.CivilDriveSync.LOCAL_MOD_KEY) {
+      window.CivilDriveSync.scheduleAutoBackup();
+    }
   }
 
   function bumpDaily(count) {

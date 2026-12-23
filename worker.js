@@ -1,4 +1,4 @@
-// CivilBook v4.7 Cloudflare Worker — 전체 사이트 서버단 PIN 잠금 게이트 + 구글 드라이브 동기화 프록시(/api/sync) + 정적 자산 보호 서빙
+// CivilBook v4.10 Cloudflare Worker — 전체 사이트 서버단 PIN 잠금 + 세션 쿠키 기반 양방향 자동동기화 프록시(/api/sync) + 정적 자산 보호 서빙
 // Cloudflare Worker Secrets 설정:
 //   - GAS_SYNC_URL : civil-pe-sync.gs 웹앱 배포 URL (필수 — SYNC_PIN 미설정 시 이 URL로 PIN 검증)
 //   - SYNC_PIN     : (권장) Worker 엣지 단계에서 즉시 검증할 PIN (설정 시 로그인·동기화가 더 빠름)
@@ -54,6 +54,15 @@ function toBase64Url(bytes) {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+function fromBase64Url(str) {
+  const pad = str.length % 4 === 0 ? "" : "=".repeat(4 - (str.length % 4));
+  const b64 = str.replace(/-/g, "+").replace(/_/g, "/") + pad;
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 async function signPayload(payload, secret) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -67,13 +76,21 @@ async function signPayload(payload, secret) {
   return toBase64Url(sig);
 }
 
-async function createSessionToken(env, ttlSec) {
+async function deriveAesKey(secret) {
+  const enc = new TextEncoder();
+  const digest = await crypto.subtle.digest("SHA-256", enc.encode(secret));
+  return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+async function createSessionToken(env, ttlSec, pin) {
   const secret = getSigningSecret(env);
   if (!secret) return "";
   const exp = Math.floor(Date.now() / 1000) + ttlSec;
-  const payload = `v1.${exp}`;
-  const sig = await signPayload(payload, secret);
-  return `${payload}.${sig}`;
+  const key = await deriveAesKey(secret);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plaintext = new TextEncoder().encode(JSON.stringify({ exp, pin: String(pin || "").trim() }));
+  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plaintext);
+  return `v2.${toBase64Url(iv)}.${toBase64Url(cipher)}`;
 }
 
 function parseCookies(cookieHeader) {
@@ -90,20 +107,49 @@ function parseCookies(cookieHeader) {
   return map;
 }
 
-async function verifySessionCookie(request, env) {
+async function getSessionInfo(request, env) {
   const secret = getSigningSecret(env);
-  if (!secret) return false;
+  if (!secret) return { authenticated: false, pin: "" };
   const cookies = parseCookies(request.headers.get("Cookie") || "");
   const token = cookies[AUTH_COOKIE_NAME];
-  if (!token) return false;
+  if (!token) return { authenticated: false, pin: "" };
 
   const parts = token.split(".");
-  if (parts.length !== 3 || parts[0] !== "v1") return false;
-  const exp = parseInt(parts[1], 10);
-  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false;
+  if (parts.length !== 3) return { authenticated: false, pin: "" };
 
-  const expectedSig = await signPayload(`${parts[0]}.${parts[1]}`, secret);
-  return timingSafeEq(parts[2], expectedSig);
+  if (parts[0] === "v2") {
+    try {
+      const key = await deriveAesKey(secret);
+      const iv = fromBase64Url(parts[1]);
+      const cipher = fromBase64Url(parts[2]);
+      const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+      const data = JSON.parse(new TextDecoder().decode(plainBuf));
+      const exp = parseInt(data && data.exp, 10);
+      if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
+        return { authenticated: false, pin: "" };
+      }
+      return { authenticated: true, pin: String((data && data.pin) || "").trim() };
+    } catch (_) {
+      return { authenticated: false, pin: "" };
+    }
+  }
+
+  if (parts[0] === "v1") {
+    const exp = parseInt(parts[1], 10);
+    if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
+      return { authenticated: false, pin: "" };
+    }
+    const expectedSig = await signPayload(`${parts[0]}.${parts[1]}`, secret);
+    if (timingSafeEq(parts[2], expectedSig)) {
+      return { authenticated: true, pin: "" };
+    }
+  }
+  return { authenticated: false, pin: "" };
+}
+
+async function verifySessionCookie(request, env) {
+  const info = await getSessionInfo(request, env);
+  return info.authenticated;
 }
 
 async function verifyPin(pin, env) {
@@ -475,7 +521,7 @@ export default {
       }
 
       const ttl = remember ? SESSION_TTL_REMEMBER : SESSION_TTL_SHORT;
-      const token = await createSessionToken(env, ttl);
+      const token = await createSessionToken(env, ttl, pin);
       return new Response(JSON.stringify({ ok: true }), {
         status: 200,
         headers: {
@@ -533,10 +579,12 @@ export default {
               { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" } }
             );
           }
-          const pin = (request.headers.get("X-Sync-Pin") || "").trim();
+          const session = await getSessionInfo(request, env);
+          const headerPin = (request.headers.get("X-Sync-Pin") || "").trim();
+          const pin = headerPin || (session.authenticated ? (edgePin || session.pin) : "");
           if (!pin) {
             return new Response(
-              JSON.stringify({ ok: false, error: "PIN이 필요합니다." }),
+              JSON.stringify({ ok: false, error: "PIN 인증이 필요합니다." }),
               { status: 401, headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" } }
             );
           }
@@ -567,10 +615,12 @@ export default {
           if (rawBody) {
             try { parsedBody = JSON.parse(rawBody); } catch (_) {}
           }
-          const bodyPin = headerPin || (parsedBody && parsedBody.pin ? String(parsedBody.pin).trim() : "");
+          const session = await getSessionInfo(request, env);
+          const explicitPin = headerPin || (parsedBody && parsedBody.pin ? String(parsedBody.pin).trim() : "");
+          const bodyPin = explicitPin || (session.authenticated ? (edgePin || session.pin) : "");
           if (!bodyPin) {
             return new Response(
-              JSON.stringify({ ok: false, error: "PIN이 필요합니다." }),
+              JSON.stringify({ ok: false, error: "PIN 인증이 필요합니다." }),
               { status: 401, headers: { ...CORS_HEADERS, "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" } }
             );
           }
