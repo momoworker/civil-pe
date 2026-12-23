@@ -725,6 +725,8 @@
     const root = document.getElementById('ch-app');
     const ref = D().reference || {};
     const terms = ref.GLOSSARY_DB || [];
+    const termById = {};
+    terms.forEach(t => { termById[t.id] = t; });
     let srs = S().loadJSON(S().KEYS.SRS, {});
     let essays = S().loadJSON(S().KEYS.ESSAYS, []);
     const saved = S().loadJSON(S().KEYS.CH04, {});
@@ -733,6 +735,11 @@
     let flipped = false;
     let quizScore = Number.isFinite(saved.quizScore) ? saved.quizScore : 0;
     let quizTotal = Number.isFinite(saved.quizTotal) ? saved.quizTotal : 0;
+    let wrongQueue = (saved.wrongQueue && typeof saved.wrongQueue === 'object' && !Array.isArray(saved.wrongQueue)) ? { ...saved.wrongQueue } : {};
+    // Remove any stale IDs no longer in GLOSSARY_DB
+    Object.keys(wrongQueue).forEach(id => { if (!termById[id]) delete wrongQueue[id]; });
+    let wrongOnly = !!saved.wrongOnly && Object.keys(wrongQueue).length > 0;
+    let lastTermId = '';
     let draftTitle = typeof saved.draftTitle === 'string' ? saved.draftTitle : '';
     let draftBody = typeof saved.draftBody === 'string' ? saved.draftBody : '';
 
@@ -742,25 +749,62 @@
         idx,
         quizScore,
         quizTotal,
+        wrongQueue,
+        wrongOnly,
         draftTitle,
         draftBody,
         updatedAt: Date.now(),
       });
     }
 
+    function pickNextTarget() {
+      const wrongIds = Object.keys(wrongQueue);
+      if (!wrongIds.length) wrongOnly = false;
+
+      // 1) Wrong-only drill mode
+      if (wrongOnly && wrongIds.length) {
+        const sorted = wrongIds
+          .filter(id => wrongIds.length === 1 || id !== lastTermId)
+          .sort((a, b) => (wrongQueue[a].dueAfter || 0) - (wrongQueue[b].dueAfter || 0));
+        const pickId = sorted[0] || wrongIds[0];
+        return { target: termById[pickId], isRetry: true, missCount: (wrongQueue[pickId] && wrongQueue[pickId].miss) || 1 };
+      }
+
+      // 2) Normal mode: automatically re-serve any due wrong question (dueAfter <= quizTotal)
+      const dueIds = wrongIds
+        .filter(id => id !== lastTermId && ((wrongQueue[id] && wrongQueue[id].dueAfter) || 0) <= quizTotal)
+        .sort((a, b) => (wrongQueue[a].dueAfter || 0) - (wrongQueue[b].dueAfter || 0));
+      if (dueIds.length) {
+        const pickId = dueIds[0];
+        return { target: termById[pickId], isRetry: true, missCount: (wrongQueue[pickId] && wrongQueue[pickId].miss) || 1 };
+      }
+
+      // 3) Random term (avoid repeating immediate previous term)
+      let target = terms[Math.floor(Math.random() * terms.length)];
+      for (let tries = 0; tries < 8 && terms.length > 1 && target.id === lastTermId; tries++) {
+        target = terms[Math.floor(Math.random() * terms.length)];
+      }
+      const inWrong = wrongQueue[target.id];
+      return { target, isRetry: !!inWrong, missCount: inWrong ? (inWrong.miss || 1) : 0 };
+    }
+
     function nextQuiz() {
-      const target = terms[Math.floor(Math.random() * terms.length)];
+      const pickedInfo = pickNextTarget();
+      const target = pickedInfo.target;
+      lastTermId = target.id;
       const wrongs = [];
       while (wrongs.length < 3 && terms.length > 4) {
         const cand = terms[Math.floor(Math.random() * terms.length)];
         if (cand.id !== target.id && !wrongs.includes(cand)) wrongs.push(cand);
       }
       const opts = [target, ...wrongs].sort(() => Math.random() - 0.5);
-      return { target, opts, picked: null };
+      return { target, opts, picked: null, isRetry: pickedInfo.isRetry, missCount: pickedInfo.missCount, resolvedResult: '' };
     }
     let quiz = terms.length ? nextQuiz() : null;
 
     function draw() {
+      const wrongIds = Object.keys(wrongQueue);
+      const wrongCount = wrongIds.length;
       let body = '';
       if (mode === 'flash' && terms.length) {
         const safeIdx = ((idx % terms.length) + terms.length) % terms.length;
@@ -795,11 +839,17 @@
           </div>
         `;
       } else if (mode === 'quiz' && quiz) {
+        const isCorrectPicked = quiz.picked !== null && quiz.opts[quiz.picked].id === quiz.target.id;
         body = `
           <div class="sb-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-              <span class="sb-badge blue">4지선다 용어 퀴즈</span>
-              <div style="display:flex;align-items:center;gap:8px">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span class="sb-badge blue">4지선다 용어 퀴즈</span>
+                ${quiz.isRetry ? `<span class="sb-badge accent">오답 재출제 · ${quiz.missCount}회 오답</span>` : ''}
+                ${wrongOnly ? `<span class="sb-badge">오답 집중 모드</span>` : ''}
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                ${wrongCount > 0 ? `<button class="sb-btn ${wrongOnly ? 'sb-btn-primary' : ''}" id="q-wrong-only" style="padding:4px 10px;font-size:0.78rem">${wrongOnly ? `전체 출제로 복귀` : `오답 집중 복습 (${wrongCount})`}</button>` : ''}
                 <span class="mono" style="font-size:0.84rem;font-weight:700">점수: ${quizScore} / ${quizTotal}</span>
                 ${quizTotal > 0 ? `<button class="sb-btn" id="q-reset" style="padding:4px 10px;font-size:0.78rem">점수 초기화</button>` : ''}
               </div>
@@ -815,7 +865,36 @@
                 return `<button class="sb-btn" data-qopt="${i}" style="justify-content:flex-start;text-align:left;${style}">${i + 1}. ${S().esc(o.term)}</button>`;
               }).join('')}
             </div>
-            ${quiz.picked !== null ? `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:0.85rem;color:var(--muted)">카테고리: ${S().esc(quiz.target.category)}</span><button class="sb-btn sb-btn-primary" id="q-next">다음 문제</button></div>` : ''}
+            ${quiz.picked !== null ? `
+              <div class="sb-callout" style="margin-top:12px;font-size:0.84rem">
+                ${isCorrectPicked
+                  ? (quiz.resolvedResult === 'graduated'
+                      ? `<strong>오답 극복!</strong> 이 용어는 오답 대기열에서 해제되었습니다.`
+                      : `<strong>정답입니다.</strong>`)
+                  : `<strong>오답 등록:</strong> 틀린 문제 대기열에 저장되어 3문제 뒤(또는 오답 집중 복습 시) 다시 출제됩니다.`}
+                ${quiz.target.mechanism ? `<div style="margin-top:4px;color:var(--text-2)"><strong>핵심 원리:</strong> ${S().esc(quiz.target.mechanism)}</div>` : ''}
+              </div>
+              <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                <span style="font-size:0.85rem;color:var(--muted)">카테고리: ${S().esc(quiz.target.category)}</span>
+                <button class="sb-btn sb-btn-primary" id="q-next">다음 문제</button>
+              </div>
+            ` : ''}
+            ${wrongCount > 0 ? `
+              <div style="margin-top:16px;padding-top:12px;border-top:1px dashed var(--border-soft)">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+                  <span style="font-size:0.8rem;font-weight:700;color:var(--muted)">재출제 예정 오답 (${wrongCount}문항 · 맞히면 자동 해제)</span>
+                  <button type="button" class="sb-btn" id="q-clear-wrong" style="min-height:26px;padding:2px 8px;font-size:0.74rem">오답 비우기</button>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  ${wrongIds.map(id => {
+                    const t = termById[id];
+                    const rec = wrongQueue[id] || {};
+                    const remain = Math.max(0, (rec.dueAfter || 0) - quizTotal);
+                    return `<span class="sb-badge" title="${S().esc(t.category)}">${S().esc(t.term)} (${rec.miss || 1}회 · ${remain === 0 ? '다음 출제' : `${remain}문제 뒤`})</span>`;
+                  }).join('')}
+                </div>
+              </div>
+            ` : ''}
           </div>
         `;
       } else {
@@ -835,7 +914,7 @@
       root.innerHTML = `
         <div class="sb-tabs">
           <button class="sb-tab ${mode==='flash'?'active':''}" data-m="flash">SRS 플래시카드 (${terms.length})</button>
-          <button class="sb-tab ${mode==='quiz'?'active':''}" data-m="quiz">4지선다 퀴즈</button>
+          <button class="sb-tab ${mode==='quiz'?'active':''}" data-m="quiz">4지선다 퀴즈${wrongCount ? ` (오답 ${wrongCount})` : ''}</button>
           <button class="sb-tab ${mode==='essay'?'active':''}" data-m="essay">서술형 연습장 (${essays.length})</button>
         </div>
         ${body}
@@ -866,14 +945,47 @@
       root.querySelectorAll('[data-qopt]').forEach(b => b.addEventListener('click', () => {
         if (quiz.picked !== null) return;
         const i = parseInt(b.dataset.qopt, 10);
-        quiz.picked = i; quizTotal++;
-        if (quiz.opts[i].id === quiz.target.id) quizScore++;
+        quiz.picked = i;
+        quizTotal++;
+        const isCorrect = quiz.opts[i].id === quiz.target.id;
+        if (isCorrect) {
+          quizScore++;
+          if (wrongQueue[quiz.target.id]) {
+            delete wrongQueue[quiz.target.id];
+            quiz.resolvedResult = 'graduated';
+            if (!Object.keys(wrongQueue).length) wrongOnly = false;
+            S().toast('오답 극복! 오답 대기열에서 해제되었습니다.');
+          }
+        } else {
+          const prev = wrongQueue[quiz.target.id] || { miss: 0 };
+          wrongQueue[quiz.target.id] = {
+            miss: (prev.miss || 0) + 1,
+            dueAfter: quizTotal + 3,
+            lastMissedAt: Date.now(),
+          };
+          quiz.resolvedResult = 'missed';
+        }
         S().bumpDaily(1);
         saveCh04State();
         draw();
       }));
       const qn = root.querySelector('#q-next');
       if (qn) qn.addEventListener('click', () => { quiz = nextQuiz(); draw(); });
+      const qwo = root.querySelector('#q-wrong-only');
+      if (qwo) qwo.addEventListener('click', () => {
+        wrongOnly = !wrongOnly;
+        saveCh04State();
+        quiz = nextQuiz();
+        draw();
+      });
+      const qcw = root.querySelector('#q-clear-wrong');
+      if (qcw) qcw.addEventListener('click', () => {
+        if (!confirm('저장된 오답 대기열을 모두 비울까요?')) return;
+        wrongQueue = {};
+        wrongOnly = false;
+        saveCh04State();
+        draw();
+      });
       const qr = root.querySelector('#q-reset');
       if (qr) qr.addEventListener('click', () => { quizScore = 0; quizTotal = 0; saveCh04State(); draw(); });
       const esTitleEl = root.querySelector('#es-title');
