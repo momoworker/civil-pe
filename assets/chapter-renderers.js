@@ -9,6 +9,68 @@
   const S = () => window.CivilShell;
   const D = () => window.__CIVIL_DATA || {};
 
+  function formatHwRawText(raw) {
+    return S().esc(raw || '')
+      .replace(/\[판독 불가\]|\[\?\]/g, '<span class="sb-hw-unk">판독 불가</span>')
+      .replace(/^((?:[ⅠⅡⅢⅣⅤⅥ]|\d+\.)\s[^\n]+)/gm, '<span class="sb-hw-sec-hd">$1</span>');
+  }
+
+  function renderHwAnswerHtml(hwAns, opts) {
+    if (!hwAns || (!hwAns.answer && !(hwAns.digest && hwAns.digest.length))) return '';
+    const openAttr = (opts && opts.open) ? ' open' : '';
+    const hasDigest = Array.isArray(hwAns.digest) && hwAns.digest.length > 0;
+    const statusLabel = hwAns.status === 'ok' ? '완전 판독' : '부분 판독';
+    const summaryTitle = hasDigest
+      ? `수기답안 핵심 정리본 · 원문 텍스트 보기 (${statusLabel})`
+      : `손글씨 답안 텍스트로 보기 (${statusLabel})`;
+    const digestHtml = hasDigest ? `
+      <div class="sb-hw-digest">
+        <div class="sb-hw-digest-hd">
+          <span>핵심 정답 정리본${hwAns.problem ? ' · ' + S().esc(hwAns.problem) : ''}</span>
+          <button type="button" class="sb-hw-copy-btn" data-hw-copy="${S().esc(opts && opts.id || '')}" data-hw-mode="digest">정리본 복사</button>
+        </div>
+        <ul class="sb-hw-digest-list">
+          ${hwAns.digest.map(it => `<li>${it.label ? `<strong>${S().esc(it.label)}:</strong> ` : ''}${S().esc(it.text).replace(/\[판독 불가\]/g, '<span class="sb-hw-unk">판독 불가</span>')}</li>`).join('')}
+        </ul>
+      </div>
+    ` : '';
+    const rawHtml = hwAns.answer ? `
+      <div class="${hasDigest ? 'sb-hw-raw-wrap' : ''}">
+        <div class="sb-hw-raw-hd">
+          <span>${hasDigest ? '손글씨 원문 판독 전문' : '손글씨 판독 텍스트'}</span>
+          <button type="button" class="sb-hw-copy-btn" data-hw-copy="${S().esc(opts && opts.id || '')}" data-hw-mode="raw">전문 복사</button>
+        </div>
+        <div class="sb-hw-ans-body">${formatHwRawText(hwAns.answer)}</div>
+      </div>
+    ` : '';
+    return `
+      <details class="sb-hw-ans"${openAttr}>
+        <summary>${summaryTitle}</summary>
+        ${digestHtml}
+        ${rawHtml}
+        ${hwAns.note ? `<div class="sb-hw-ans-note">${S().esc(hwAns.note)}</div>` : ''}
+      </details>
+    `;
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest && e.target.closest('[data-hw-copy]');
+    if (!btn) return;
+    const id = btn.getAttribute('data-hw-copy');
+    const mode = btn.getAttribute('data-hw-mode');
+    const hwAns = (D().hwAnswers || {})[id];
+    if (!hwAns) return;
+    let txt = '';
+    if (mode === 'digest' && Array.isArray(hwAns.digest)) {
+      txt = (hwAns.problem ? hwAns.problem + '\n' : '') + hwAns.digest.map(it => `- ${it.label ? it.label + ': ' : ''}${it.text}`).join('\n');
+    } else {
+      txt = hwAns.answer || '';
+    }
+    if (txt && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => S().toast('수기답안 텍스트를 복사했습니다.')).catch(() => {});
+    }
+  });
+
   const SVG_TITLES = {
     liquefaction: '액상화(Liquefaction) 발생 메커니즘',
     mass_concrete: '매스콘크리트 온도균열 제어 단면',
@@ -344,9 +406,9 @@
         const hwAns = (D().hwAnswers || {})[hw.id] || null;
         parts.push(`
           <div class="sb-bank-ans-step">
-            <div class="sb-bank-ans-step-lbl">공개 수기답안 요약 (${S().esc(hw.author || hw.platform || '')})</div>
+            <div class="sb-bank-ans-step-lbl">공개 수기답안 (${S().esc(hw.author || hw.platform || '')})</div>
             <div>${S().esc(hw.summary)}</div>
-            ${hwAns && hwAns.answer ? `<details class="sb-hw-ans"><summary>손글씨 답안 텍스트로 보기${hwAns.status === 'partial' ? ' · 일부 판독' : ''}</summary><div class="sb-hw-ans-body">${S().esc(hwAns.answer)}</div>${hwAns.note ? `<div class="sb-hw-ans-note">${S().esc(hwAns.note)}</div>` : ''}</details>` : ''}
+            ${renderHwAnswerHtml(hwAns, { id: hw.id, open: true })}
           </div>
         `);
       }
@@ -1736,7 +1798,7 @@
     (passer.VOLUMES || []).forEach(v => { passerVolMap[v.id] = v; });
     const initTabParam = S().getQueryParam('tab');
     let tab = (initTabParam === 'passer' || initTabParam === 'hw' || initTabParam === 'sub' || initTabParam === 'vault') ? initTabParam : 'passer';
-    let q = S().getQueryParam('q'), cat = '', onlyWithShots = false, onlyWithPdf = false, subLimit = 80;
+    let q = S().getQueryParam('q'), cat = '', onlyWithShots = false, onlyWithPdf = false, onlyWithAns = false, expandAllAns = false, subLimit = 80;
     let pVol = '', pLimit = 80, pSubTab = 'volumes';
     let top25Done = S().loadJSON('civil_pe_passer_top25_v1', {});
     let pasteTargetKey = '';
@@ -1805,7 +1867,10 @@
       let html = '';
 
       const hasRaw = (x) => !!(x.pdfUrl || (x.imageUrls && x.imageUrls.length));
+      const hwAnsMap = D().hwAnswers || {};
+      const hasAns = (x) => !!(hwAnsMap[x.id] && (hwAnsMap[x.id].answer || (hwAnsMap[x.id].digest && hwAnsMap[x.id].digest.length)));
       const pdfCount = hw.filter(hasRaw).length;
+      const ansCount = hw.filter(hasAns).length;
       if (tab === 'passer') {
         const coreVols = (passer.VOLUMES || []).filter(v => v.group === '핵심 패키지');
         const termVols = (passer.VOLUMES || []).filter(v => v.group === '용어 1~9권');
@@ -1935,8 +2000,13 @@
         const list = hw.map((x, idx) => ({ x, key: 'hw:' + (x.id || idx) })).filter(({ x, key }) => {
           if (cat && x.category !== cat) return false;
           if (onlyWithPdf && !hasRaw(x)) return false;
+          if (onlyWithAns && !hasAns(x)) return false;
           if (onlyWithShots && !(byKey[key] && byKey[key].length)) return false;
-          if (ql && !`${x.title} ${x.author} ${x.platform} ${x.summary} ${x.subcat||''} ${x.qk||''}`.toLowerCase().includes(ql)) return false;
+          if (ql) {
+            const ha = hwAnsMap[x.id];
+            const ansText = ha ? `${ha.problem||''} ${ha.answer||''} ${(ha.digest||[]).map(d => d.label + ' ' + d.text).join(' ')}` : '';
+            if (!`${x.title} ${x.author} ${x.platform} ${x.summary} ${x.subcat||''} ${x.qk||''} ${ansText}`.toLowerCase().includes(ql)) return false;
+          }
           return true;
         });
         html = `<div class="sb-grid-2">${list.map(({ x, key }) => {
@@ -1956,17 +2026,13 @@
                 ${x.isPracticeSheet ? `<span class="sb-badge accent">출력용 연습지</span>` : ''}
                 ${x.qk ? `<span class="sb-badge blue mono">${S().esc(x.qk)}</span>` : ''}
                 ${x.subcat ? `<span class="sb-badge">${S().esc(x.subcat)}</span>` : ''}
+                ${hwAns && hwAns.digest && hwAns.digest.length ? `<span class="sb-badge accent">핵심 정리본</span>` : (hwAns && hwAns.answer ? `<span class="sb-badge green">텍스트 전사</span>` : '')}
                 ${(byKey[key] && byKey[key].length) ? `<span class="sb-badge accent">스샷 ${byKey[key].length}장</span>` : ''}
               </div>
               <h3 class="sb-h3" style="margin:4px 0"><a href="${S().esc(primaryHref)}" target="_blank" rel="noopener">${S().esc(x.title)} ↗</a></h3>
               <div style="font-size:0.78rem;color:var(--muted);margin-bottom:6px">${S().esc(x.author)} · 확인일 ${S().esc(x.checkedAt || '')}</div>
               <p style="font-size:0.85rem;margin:0">${S().esc(x.summary)}</p>
-              ${hwAns && hwAns.answer ? `
-                <details class="sb-hw-ans">
-                  <summary>손글씨 답안 텍스트로 보기${hwAns.status === 'partial' ? ' · 일부 판독' : ''}</summary>
-                  <div class="sb-hw-ans-body">${S().esc(hwAns.answer)}</div>
-                  ${hwAns.note ? `<div class="sb-hw-ans-note">${S().esc(hwAns.note)}</div>` : ''}
-                </details>` : ''}
+              ${renderHwAnswerHtml(hwAns, { id: x.id, open: expandAllAns })}
               ${x.pdfUrl ? `
                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
                   <a href="${S().esc(x.pdfUrl)}" target="_blank" rel="noopener" class="sb-btn sb-btn-primary" style="min-height:32px;padding:4px 12px;font-size:0.8rem">PDF 바로보기 ↗</a>
@@ -2043,7 +2109,7 @@
         ` : `
           <div class="sb-card" style="text-align:center;padding:30px 20px">
             <div style="font-weight:700;font-size:0.98rem;margin-bottom:6px">아직 보관된 스샷이 없습니다.</div>
-            <p style="font-size:0.86rem;color:var(--muted);margin:0 0 14px">수기답안(94)·웹 서브노트(188) 카드에서 <strong>+ 스샷 첨부</strong>나 <strong>Ctrl+V</strong>로 이미지를 붙이거나, 우측 상단 <strong>+ 새 스샷 자료</strong>로 직접 추가해 보세요.</p>
+            <p style="font-size:0.86rem;color:var(--muted);margin:0 0 14px">수기답안(${hw.length})·웹 서브노트(${sub.length}) 카드에서 <strong>+ 스샷 첨부</strong>나 <strong>Ctrl+V</strong>로 이미지를 붙이거나, 우측 상단 <strong>+ 새 스샷 자료</strong>로 직접 추가해 보세요.</p>
           </div>
         `;
       } else if (tab === 'add') {
@@ -2088,6 +2154,8 @@
           <div class="sb-toolbar">
             <input id="c12-q" class="sb-input" value="${S().esc(q)}" placeholder="주제·회차·플랫폼·작성자 검색..." />
             ${tab === 'hw' ? `<select id="c12-cat" class="sb-select"><option value="">전체 (${hw.length})</option><option value="무료 공개" ${cat==='무료 공개'?'selected':''}>무료 공개</option><option value="유료 수기 답안집" ${cat==='유료 수기 답안집'?'selected':''}>유료 수기 답안집</option></select>` : ''}
+            ${tab === 'hw' ? `<button type="button" id="c12-only-ans" class="sb-btn ${onlyWithAns?'sb-btn-primary':''}">텍스트 정리본만 (${ansCount})</button>` : ''}
+            ${tab === 'hw' ? `<button type="button" id="c12-expand-ans" class="sb-btn ${expandAllAns?'sb-btn-primary':''}">${expandAllAns?'텍스트 모두 접기':'텍스트 모두 펼치기'}</button>` : ''}
             ${tab === 'hw' ? `<button type="button" id="c12-only-pdf" class="sb-btn ${onlyWithPdf?'sb-btn-primary':''}">원본 확보분만 (${pdfCount})</button>` : ''}
             ${(tab === 'hw' || tab === 'sub') ? `<button type="button" id="c12-only-shots" class="sb-btn ${onlyWithShots?'sb-btn-primary':''}">스샷 첨부됨만</button>` : ''}
           </div>
@@ -2100,6 +2168,8 @@
       root.querySelector('#c12-add-btn').addEventListener('click', () => { tab = (tab === 'add' ? 'vault' : 'add'); draw(); });
       const qi = root.querySelector('#c12-q'); if (qi) qi.addEventListener('input', e => { q = e.target.value; draw(); });
       const ci = root.querySelector('#c12-cat'); if (ci) ci.addEventListener('change', e => { cat = e.target.value; draw(); });
+      const oaBtn = root.querySelector('#c12-only-ans'); if (oaBtn) oaBtn.addEventListener('click', () => { onlyWithAns = !onlyWithAns; draw(); });
+      const eaBtn = root.querySelector('#c12-expand-ans'); if (eaBtn) eaBtn.addEventListener('click', () => { expandAllAns = !expandAllAns; draw(); });
       const opBtn = root.querySelector('#c12-only-pdf'); if (opBtn) opBtn.addEventListener('click', () => { onlyWithPdf = !onlyWithPdf; draw(); });
       const osBtn = root.querySelector('#c12-only-shots'); if (osBtn) osBtn.addEventListener('click', () => { onlyWithShots = !onlyWithShots; draw(); });
       const sm = root.querySelector('#sub-more'); if (sm) sm.addEventListener('click', () => { subLimit += 80; draw(); });
