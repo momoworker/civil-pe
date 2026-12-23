@@ -2018,3 +2018,67 @@ html.sb-focus-mode .sb-main {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* v4.17 — 기술사 박효성 블로그 교재양식 답안 이미지 (02장 기출문제 은행) */
+.sb-park-ans {
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: var(--bg-elev, rgba(127,127,127,0.04));
+}
+.sb-park-ans[open] {
+  border-color: var(--accent-2);
+  background: var(--surface, var(--bg-elev));
+}
+.sb-park-ans > summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--accent-2);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sb-park-ans > summary::-webkit-details-marker { display: none; }
+.sb-park-ans > summary::before { content: '▸'; font-size: 0.8rem; }
+.sb-park-ans[open] > summary::before { content: '▾'; }
+.sb-park-ans-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.sb-park-ans-page {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+.sb-park-ans-page img {
+  display: block;
+  width: 100%;
+  max-width: 620px;
+  height: auto;
+  margin: 0 auto;
+  cursor: zoom-in;
+}
+.sb-park-ans-page figcaption {
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--muted);
+  padding: 4px 0 6px;
+}
+.sb-park-ans-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.sb-park-ans-credit {
+  font-size: 0.74rem;
+  color: var(--muted);
+}

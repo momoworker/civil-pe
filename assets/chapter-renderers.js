@@ -201,6 +201,7 @@
     const hwList = data.HANDWRITTEN_SAMPLES || [];
     const hwByQk = {};
     hwList.forEach(h => { if (h.qk) hwByQk[h.qk] = h; });
+    const parkAnswers = D().parkAnswers || {};
 
     // Concepts & model answers (TERM_ANSWERS 130, ESSAY_ANSWERS 48, SUBCAT_ANSWERS 144, INITIAL_NOTES 40, SVG_DIAGRAMS 12)
     const concepts = D().concepts || {};
@@ -413,6 +414,29 @@
         `);
       }
 
+      const pk = parkAnswers[qk];
+      if (pk && pk.images && pk.images.length) {
+        parts.push(`
+          <div class="sb-bank-ans-step">
+            <div class="sb-bank-ans-step-lbl">기술사 박효성 교재양식 답안 (${pk.images.length}쪽) · blog.naver.com/park48hs</div>
+            <details class="sb-park-ans">
+              <summary>답안 이미지 ${pk.images.length}장 펼쳐 보기</summary>
+              <div class="sb-park-ans-pages">
+                ${pk.images.map((src, i) => `
+                  <figure class="sb-park-ans-page">
+                    <img src="../${S().esc(src)}" alt="제${pk.round}회 ${pk.period}교시 ${pk.qno}번 교재양식 답안 ${i + 1}쪽" loading="lazy" />
+                    <figcaption>${i + 1} / ${pk.images.length}</figcaption>
+                  </figure>`).join('')}
+              </div>
+              <div class="sb-park-ans-foot">
+                <a href="${S().esc(pk.postUrl)}" target="_blank" rel="noopener" class="sb-bank-hw-btn rel">원문 블로그 글 보기 ↗</a>
+                <span class="sb-park-ans-credit">기술사 박효성 네이버 블로그 · ${S().esc(pk.date || '')}</span>
+              </div>
+            </details>
+          </div>
+        `);
+      }
+
       const typeLine = isTerm
         ? '1교시 용어 대제목 공식: 1.정의(개요) → 2.특징·종류(모식도) → 3.원인·대책·시공유의사항 → 4.현장적용(차별화)'
         : '2~4교시 서술 대제목 공식: 1.개요 → 2.분류·메커니즘(도해) → 3.원인·문제점 → 4.대책·시공관리(표) → 5.결론·현장사례';
@@ -436,7 +460,7 @@
     const cats = [...new Set(bank.map(r => r[3]))];
     const rounds = [...new Set(bank.map(r => r[0]))].sort((a, b) => b - a);
     let progress = S().loadJSON(S().KEYS.BANK, {});
-    let q = S().getQueryParam('q'), cat = '', round = '', period = '', page = 1, mockMode = false, hwOnly = false, exactOnly = false, expandAll = false;
+    let q = S().getQueryParam('q'), cat = '', round = '', period = '', page = 1, mockMode = false, hwOnly = false, parkOnly = false, exactOnly = false, expandAll = false;
     const openAnswers = new Set();
     const pageSize = 30;
     let shotsByKey = {};
@@ -517,6 +541,11 @@
             const hasRel = findRelatedHw(r, qk).length > 0;
             if (!hasMy && !hasExact && !hasRel) return false;
           }
+          if (parkOnly) {
+            const pNum = String(r[1]).replace(/\D/g, '');
+            const qk = `제${r[0]}회-${pNum}-${r[2]}`;
+            if (!parkAnswers[qk]) return false;
+          }
           return true;
         });
       }
@@ -535,6 +564,7 @@
           <select id="b-per" class="sb-select"><option value="">전체 교시</option>${['1교시','2교시','3교시','4교시'].map(p => `<option value="${p}" ${period===p?'selected':''}>${p}</option>`).join('')}</select>
           <button type="button" id="b-exactonly" class="sb-btn ${exactOnly?'sb-btn-primary':''}">정밀 모범답안만</button>
           <button type="button" id="b-hwonly" class="sb-btn ${hwOnly?'sb-btn-primary':''}">수기답안만</button>
+          <button type="button" id="b-parkonly" class="sb-btn ${parkOnly?'sb-btn-primary':''}">박효성 답안만</button>
           <button type="button" id="b-expandall" class="sb-btn ${expandAll?'sb-btn-primary':''}">${expandAll ? '정답 모두 접기' : '정답 모두 펼치기'}</button>
           <button type="button" id="b-mock" class="sb-btn ${mockMode?'sb-btn-primary':''}">${mockMode ? '전체 목록 복귀' : '랜덤 모의고사'}</button>
         </div>
@@ -561,6 +591,7 @@
                     <span class="sb-badge accent mono">제${r[0]}회 (${r[7] || ''}) · ${S().esc(r[1])} ${r[2]}번</span>
                     <span class="sb-badge">${S().esc(r[3])} / ${S().esc(r[4])}</span>
                     ${exact ? `<span class="sb-badge blue">모범답안</span>` : ''}
+                    ${parkAnswers[qk] ? `<span class="sb-badge">교재답안 ${parkAnswers[qk].images.length}장</span>` : ''}
                     ${myShots.length ? `<span class="sb-badge blue">내 수기 ${myShots.length}장</span>` : ''}
                   </div>
                   <div style="display:flex;gap:4px">
@@ -612,6 +643,7 @@
       root.querySelector('#b-per').addEventListener('change', e => { period = e.target.value; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-exactonly').addEventListener('click', () => { exactOnly = !exactOnly; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-hwonly').addEventListener('click', () => { hwOnly = !hwOnly; page = 1; mockMode = false; draw(); });
+      root.querySelector('#b-parkonly').addEventListener('click', () => { parkOnly = !parkOnly; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-expandall').addEventListener('click', () => {
         expandAll = !expandAll;
         if (!expandAll) openAnswers.clear();
