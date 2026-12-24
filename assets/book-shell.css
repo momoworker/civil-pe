@@ -2082,3 +2082,16 @@ html.sb-focus-mode .sb-main {
   font-size: 0.74rem;
   color: var(--muted);
 }
+
+/* v4.18 — 박효성 님 '138회' 교재양식 답안 (공식 138회와 문항 다름, 별도 블록) */
+.sb-park138 { margin-top: 18px; padding: 14px 18px; }
+.sb-park138-sum { cursor: pointer; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 700; list-style: none; }
+.sb-park138-sum::-webkit-details-marker { display: none; }
+.sb-park138-hint { margin-left: auto; font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.sb-park138-note { margin: 8px 0 10px; font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+.sb-park138-list { display: flex; flex-direction: column; gap: 8px; }
+.sb-park138-item { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: var(--bg-elev, rgba(127,127,127,0.04)); }
+.sb-park138-item > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; list-style: none; font-size: 0.85rem; }
+.sb-park138-item > summary::-webkit-details-marker { display: none; }
+.sb-park138-q { font-weight: 600; }
+.sb-park138-n { margin-left: auto; font-size: 0.76rem; color: var(--muted); }

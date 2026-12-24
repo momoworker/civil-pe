@@ -194,6 +194,45 @@
   }
 
   // ---- Chapter 02: Exam Bank (2,418 questions) ----
+  function buildPark138Section() {
+    const pk138 = D().parkAnswers138 || {};
+    const keys = Object.keys(pk138).sort((a, b) => (Number(pk138[a].period) - Number(pk138[b].period)) || (pk138[a].qno - pk138[b].qno));
+    if (!keys.length) return '';
+    return `
+      <details class="sb-card sb-park138">
+        <summary class="sb-park138-sum">
+          <span class="sb-badge accent">박효성 138회</span>
+          <span>기술사 박효성 님 '제138회' 교재양식 답안 ${keys.length}문항</span>
+          <span class="sb-park138-hint">펼치기 ▾</span>
+        </summary>
+        <p class="sb-park138-note">블로그에 '제138회'로 올라온 답안이라, 공식 제138회 문제지(1교시 호안공사와 수제공사 등)와 문항이 다릅니다. 공식 문제에 섞이지 않도록 기출은행 문항에는 붙이지 않고 여기에만 모았습니다.</p>
+        <div class="sb-park138-list">
+          ${keys.map(k => {
+            const e = pk138[k];
+            return `
+              <details class="sb-park138-item">
+                <summary>
+                  <span class="sb-badge mono">제138회 · ${e.period}교시 ${e.qno}번</span>
+                  <span class="sb-park138-q">${S().esc(e.question || e.postTitle || '')}</span>
+                  <span class="sb-park138-n">${e.images.length}장</span>
+                </summary>
+                <div class="sb-park-ans-pages">
+                  ${e.images.map((src, i) => `
+                    <figure class="sb-park-ans-page">
+                      <img src="../${S().esc(src)}" alt="박효성 138회 ${e.period}교시 ${e.qno}번 교재양식 답안 ${i + 1}쪽" loading="lazy" />
+                      <figcaption>${i + 1} / ${e.images.length}</figcaption>
+                    </figure>`).join('')}
+                </div>
+                <div class="sb-park-ans-foot">
+                  <a href="${S().esc(e.postUrl)}" target="_blank" rel="noopener" class="sb-bank-hw-btn rel">원문 블로그 글 보기 ↗</a>
+                  <span class="sb-park-ans-credit">기술사 박효성 네이버 블로그 · ${S().esc(e.date || '')}</span>
+                </div>
+              </details>`;
+          }).join('')}
+        </div>
+      </details>`;
+  }
+
   function renderCh02() {
     const root = document.getElementById('ch-app');
     const data = D().bank || {};
@@ -555,6 +594,7 @@
 
       // Lookup map for lazy answer rendering on toggle
       const rowMetaByQk = {};
+      const park138Html = buildPark138Section();
 
       root.innerHTML = `
         <div class="sb-toolbar">
@@ -636,6 +676,7 @@
             `;
           }).join('')}
         </div>
+        ${park138Html}
       `;
       root.querySelector('#b-q').addEventListener('input', e => { q = e.target.value; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-cat').addEventListener('change', e => { cat = e.target.value; page = 1; mockMode = false; draw(); });
