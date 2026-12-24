@@ -48,6 +48,7 @@
     GIST: 'civil_pe_gist_cfg_v1',
     CH04: 'civil_pe_ch04_v1',
     PASSER_TOP25: 'civil_pe_passer_top25_v1',
+    CH01_STUDY: 'civil_pe_ch01_study_v1',
   };
 
   function esc(s) {

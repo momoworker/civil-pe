@@ -86,7 +86,7 @@
     bridge_bearing: '교량 받침(탄성·포트·면진) 구조',
   };
 
-  // ---- Chapter 01: Core Concepts, Subcat Answers, SVG Diagrams & Personal Notes ----
+  // ---- Chapter 01: Core Concepts, 3-Step Active Recall Studio, Subcat Answers, SVG Diagrams & Personal Notes ----
   function renderCh01() {
     const root = document.getElementById('ch-app');
     const data = D().concepts || {};
@@ -94,25 +94,191 @@
     const subcats = Object.entries(data.SUBCAT_ANSWERS || {});
     const diagrams = data.SVG_DIAGRAMS || {};
     let userNotes = S().loadJSON(S().KEYS.NOTES, []);
-    let tab = 'core', q = S().getQueryParam('q'), masked = false;
+    const STUDY_KEY = (S().KEYS && S().KEYS.CH01_STUDY) || 'civil_pe_ch01_study_v1';
+    let studyMap = S().loadJSON(STUDY_KEY, {});
+    let tab = 'core', q = S().getQueryParam('q'), catFilter = '', statusFilter = '', masked = false;
+    let openStudio = {}; // noteId -> 'skeleton' | 'sheet22'
+    let showRefInStudio = {}; // noteId -> boolean
+    let lastGrade = {}; // noteId -> { pct, hits, misses }
+    let activeTimers = {}; // noteId -> { sec, total, running, iv }
+
+    function saveStudy() {
+      S().saveJSON(STUDY_KEY, studyMap);
+    }
+
+    function getRec(id) {
+      if (!studyMap[id]) studyMap[id] = { rounds: 0, status: '', skeleton: '', sheet22: '', updatedAt: '' };
+      return studyMap[id];
+    }
+
+    function stopAllTimers() {
+      Object.values(activeTimers).forEach(t => { if (t && t.iv) clearInterval(t.iv); });
+      activeTimers = {};
+    }
+
+    function fmtSec(sec) {
+      const m = Math.floor(Math.max(0, sec) / 60);
+      const s = Math.max(0, sec) % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function extractClozeKeywords(content) {
+      const seen = new Set();
+      const out = [];
+      const re = /\{\{([^}]+)\}\}/g;
+      let m;
+      while ((m = re.exec(content || '')) !== null) {
+        const kw = m[1].trim();
+        if (kw && !seen.has(kw)) { seen.add(kw); out.push(kw); }
+      }
+      return out;
+    }
+
+    function normStr(s) {
+      return String(s || '').toLowerCase().replace(/[\s·\-(),./:;'"`\[\]]+/g, '');
+    }
+
+    function gradeText(content, typed) {
+      const kws = extractClozeKeywords(content);
+      const nt = normStr(typed);
+      const hits = [], misses = [];
+      kws.forEach(kw => {
+        const nk = normStr(kw);
+        if (!nk) return;
+        // Match full normalized keyword or core Korean/alphanumeric token (>= 2 chars)
+        const parts = kw.split(/[·,/()]+/).map(normStr).filter(p => p.length >= 2);
+        const ok = nt.includes(nk) || (parts.length > 1 && parts.some(p => nt.includes(p)));
+        if (ok) hits.push(kw); else misses.push(kw);
+      });
+      const pct = kws.length ? Math.round((hits.length / kws.length) * 100) : 100;
+      return { pct, hits, misses, total: kws.length };
+    }
+
+    function countLines(text) {
+      if (!text || !text.trim()) return 0;
+      return text.split('\n').reduce((acc, ln) => acc + Math.max(1, Math.ceil(ln.length / 32)), 0);
+    }
 
     function draw() {
       const ql = q.trim().toLowerCase();
+      const allNotes = [...userNotes, ...notes];
+      const cats = Array.from(new Set(allNotes.map(n => n.category || '개인 노트')));
+      const masteredCnt = allNotes.filter(n => (studyMap[n.id] && studyMap[n.id].status === 'mastered')).length;
+      const totalRounds = allNotes.reduce((sum, n) => sum + ((studyMap[n.id] && studyMap[n.id].rounds) || 0), 0);
+
       let bodyHtml = '';
       if (tab === 'core') {
-        const list = [...userNotes, ...notes].filter(n => !ql || `${n.title} ${n.category} ${n.summary} ${n.content}`.toLowerCase().includes(ql));
-        bodyHtml = `<div style="display:flex;flex-direction:column;gap:14px">${list.map(n => `
-          <article class="sb-card">
-            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">
-              <span class="sb-badge accent">${S().esc(n.category || '개인 노트')}</span>
-              ${n.session ? `<span class="sb-badge">${S().esc(n.session)}</span>` : ''}
-              ${n.tag ? `<span class="sb-badge blue">${S().esc(n.tag)}</span>` : ''}
-            </div>
-            <h3 class="sb-h3" style="margin-top:4px">${S().esc(n.title)}</h3>
-            ${n.summary ? `<p style="font-size:0.86rem;color:var(--muted);margin:0 0 10px">${S().renderMathText(n.summary)}</p>` : ''}
-            <div style="font-size:0.9rem">${S().mdToHtml(n.content || '')}</div>
-          </article>
-        `).join('') || '<div class="sb-callout">일치하는 핵심 개념이 없습니다.</div>'}</div>`;
+        const list = allNotes.filter(n => {
+          const rec = studyMap[n.id] || {};
+          if (catFilter && (n.category || '개인 노트') !== catFilter) return false;
+          if (statusFilter === 'todo' && rec.status === 'mastered') return false;
+          if (statusFilter === 'review' && rec.status !== 'review') return false;
+          if (statusFilter === 'mastered' && rec.status !== 'mastered') return false;
+          if (ql && !`${n.title} ${n.category} ${n.summary} ${n.content}`.toLowerCase().includes(ql)) return false;
+          return true;
+        });
+
+        bodyHtml = `
+          <div class="sb-c1-stats">
+            <span>숙달 현황: <strong>${masteredCnt} / ${allNotes.length}주제</strong></span>
+            <span>·</span>
+            <span>누적 인출 회독: <strong>${totalRounds}회</strong></span>
+            <span>·</span>
+            <span style="color:var(--muted)">추천 루틴: ① 빈칸 가리기(3분) → ② 백지 뼈대 인출·채점(5분) → ③ 22줄 타이머 실전(10·25분)</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px">${list.map(n => {
+            const rec = studyMap[n.id] || { rounds: 0, status: '', skeleton: '', sheet22: '' };
+            const mode = openStudio[n.id] || '';
+            const hideBody = !!mode && !showRefInStudio[n.id];
+            const isTerm = String(n.session || '').includes('1교시');
+            const defaultSec = mode === 'sheet22' ? (isTerm ? 600 : 1500) : 300;
+            const tState = activeTimers[n.id] || { sec: defaultSec, total: defaultSec, running: false };
+            const draftVal = mode === 'sheet22' ? (rec.sheet22 || '') : (rec.skeleton || '');
+            const gr = lastGrade[n.id] || null;
+            const diagSvg = n.diagramKey && diagrams[n.diagramKey] ? diagrams[n.diagramKey] : '';
+            const outlineHint = isTerm
+              ? '1교시 뼈대 공식: 1.정의(개요) → 2.특징·종류(모식도) → 3.원인·대책·시공유의사항 → 4.현장적용(차별화)'
+              : '2~4교시 뼈대 공식: 1.개요 → 2.분류·메커니즘(도해) → 3.원인·문제점 → 4.대책·시공관리(표) → 5.결론·현장사례';
+            return `
+              <article class="sb-card" data-note-card="${S().esc(n.id)}">
+                <div class="sb-c1-card-hd">
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+                    <span class="sb-badge accent">${S().esc(n.category || '개인 노트')}</span>
+                    ${n.session ? `<span class="sb-badge">${S().esc(n.session)}</span>` : ''}
+                    ${n.tag ? `<span class="sb-badge blue">${S().esc(n.tag)}</span>` : ''}
+                    ${rec.rounds ? `<span class="sb-badge mono">${rec.rounds}회독</span>` : ''}
+                    ${rec.status === 'mastered' ? `<span class="sb-badge green">암기 완료</span>` : (rec.status === 'review' ? `<span class="sb-badge amber">다시 복습</span>` : '')}
+                  </div>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap">
+                    <button type="button" class="sb-btn ${rec.status==='review'?'sb-btn-primary':''}" data-c1-status="${S().esc(n.id)}" data-val="review" style="min-height:28px;padding:2px 9px;font-size:0.74rem">복습 필요</button>
+                    <button type="button" class="sb-btn ${rec.status==='mastered'?'sb-btn-primary':''}" data-c1-status="${S().esc(n.id)}" data-val="mastered" style="min-height:28px;padding:2px 9px;font-size:0.74rem">암기 완료</button>
+                  </div>
+                </div>
+                <h3 class="sb-h3" style="margin-top:4px">${S().esc(n.title)}</h3>
+                ${!hideBody && n.summary ? `<p style="font-size:0.86rem;color:var(--muted);margin:0 0 10px">${S().renderMathText(n.summary)}</p>` : ''}
+                ${hideBody ? `
+                  <div class="sb-callout" style="margin:8px 0;font-size:0.84rem">
+                    <strong>백지 인출 모드 진행 중</strong> — 본문과 요약을 가렸습니다. 기억나는 대제목·핵심 키워드·수치를 먼저 써 본 뒤 채점해 보세요.
+                    <button type="button" class="sb-btn" data-c1-togref="${S().esc(n.id)}" style="min-height:26px;padding:2px 9px;font-size:0.75rem;margin-left:8px">본문 잠깐 보기</button>
+                  </div>
+                ` : `
+                  <div style="font-size:0.9rem">${S().mdToHtml(n.content || '')}</div>
+                  ${diagSvg ? `
+                    <details class="sb-hw-ans" style="margin-top:10px">
+                      <summary>답안지 표준 모식도 보기 (${S().esc(SVG_TITLES[n.diagramKey] || n.diagramKey)})</summary>
+                      <div class="sb-c1-svg-box">${diagSvg}</div>
+                    </details>
+                  ` : ''}
+                `}
+                <div class="sb-c1-actions">
+                  <button type="button" class="sb-btn ${mode==='skeleton'?'sb-btn-primary':''}" data-c1-mode="${S().esc(n.id)}" data-mode="skeleton">${mode==='skeleton'?'백지 뼈대 닫기':'2단계 · 백지 뼈대 인출 (5분)'}</button>
+                  <button type="button" class="sb-btn ${mode==='sheet22'?'sb-btn-primary':''}" data-c1-mode="${S().esc(n.id)}" data-mode="sheet22">${mode==='sheet22'?'22줄 답안지 닫기':`3단계 · 22줄 실전 타이머 (${isTerm?'10분':'25분'})`}</button>
+                  ${mode ? `<button type="button" class="sb-btn" data-c1-togref="${S().esc(n.id)}">${showRefInStudio[n.id]?'본문 다시 가리기':'본문 비교 보기'}</button>` : ''}
+                  ${(rec.skeleton || rec.sheet22) && !mode ? `<span style="font-size:0.76rem;color:var(--muted);margin-left:auto">저장된 연습 답안 있음</span>` : ''}
+                </div>
+                ${mode ? `
+                  <div class="sb-c1-studio" data-studio="${S().esc(n.id)}">
+                    <div class="sb-c1-studio-bar">
+                      <strong style="font-size:0.88rem">${mode==='skeleton' ? '2단계 · 백지 뼈대 인출 & 키워드 자동 채점' : `3단계 · 22줄 실전 답안지 (${isTerm?'1교시 10분':'2~4교시 25분'})`}</strong>
+                      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                        <span class="sb-c1-timer" id="t-disp-${S().esc(n.id)}">${fmtSec(tState.sec)}</span>
+                        <button type="button" class="sb-btn" data-t-toggle="${S().esc(n.id)}" style="min-height:28px;padding:2px 9px;font-size:0.76rem">${tState.running?'일시정지':'타이머 시작'}</button>
+                        <button type="button" class="sb-btn" data-t-reset="${S().esc(n.id)}" style="min-height:28px;padding:2px 9px;font-size:0.76rem">초기화</button>
+                      </div>
+                    </div>
+                    <div class="sb-c1-hint">${outlineHint}</div>
+                    <textarea class="sb-c1-lined ${mode==='sheet22'?'full22':''}" data-c1-input="${S().esc(n.id)}" placeholder="${mode==='skeleton'
+                      ? '문장을 다 쓰지 말고 대제목 + 핵심 키워드 + 수치(KCS 기준·공식)만 빠르게 적어 보세요. (종이에 손으로 쓴 뒤 핵심어만 입력해 채점해도 좋습니다 · Ctrl+Enter 채점)'
+                      : '1. 개요부터 22줄 실전 답안지처럼 작성해 보세요. (자동 줄 수 계산 · Ctrl+Enter 채점 및 저장)'}">${S().esc(draftVal)}</textarea>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">
+                      <span style="font-size:0.78rem;color:var(--muted)" id="l-cnt-${S().esc(n.id)}">예상 분량: <strong>${countLines(draftVal)}</strong> / ${isTerm?'22':'66'}줄 · ${draftVal.length}자</span>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <button type="button" class="sb-btn" data-c1-save="${S().esc(n.id)}" style="min-height:32px;padding:4px 11px;font-size:0.79rem">임시 저장</button>
+                        <button type="button" class="sb-btn sb-btn-primary" data-c1-grade="${S().esc(n.id)}" style="min-height:32px;padding:4px 12px;font-size:0.79rem">채점 및 정답 대조 (Ctrl+Enter)</button>
+                      </div>
+                    </div>
+                    ${gr ? `
+                      <div class="sb-c1-grade">
+                        <div class="sb-c1-grade-hd">
+                          <span>핵심 키워드 적중률: <strong style="color:var(--accent)">${gr.pct}%</strong> (${gr.hits.length} / ${gr.total}개)</span>
+                          <span style="font-size:0.76rem;color:var(--muted)">회독 +1 자동 반영됨</span>
+                        </div>
+                        ${gr.hits.length ? `
+                          <div style="font-size:0.78rem;font-weight:700;color:#15803d;margin-top:4px">맞힌 키워드 (${gr.hits.length})</div>
+                          <div class="sb-c1-chips">${gr.hits.map(k => `<span class="sb-c1-chip hit">${S().esc(k)}</span>`).join('')}</div>
+                        ` : ''}
+                        ${gr.misses.length ? `
+                          <div style="font-size:0.78rem;font-weight:700;color:#b45309;margin-top:8px">놓친 키워드 — 다음 회독 때 꼭 챙길 포인트 (${gr.misses.length})</div>
+                          <div class="sb-c1-chips">${gr.misses.map(k => `<span class="sb-c1-chip miss">${S().esc(k)}</span>`).join('')}</div>
+                        ` : '<div style="font-size:0.8rem;color:#15803d;margin-top:6px">핵심 키워드를 모두 빠짐없이 인출했습니다!</div>'}
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : ''}
+              </article>
+            `;
+          }).join('') || '<div class="sb-callout">조건에 맞는 핵심 개념이 없습니다.</div>'}</div>
+        `;
       } else if (tab === 'subcats') {
         const list = subcats.filter(([k, v]) => !ql || `${k} ${v.join(' ')}`.toLowerCase().includes(ql));
         bodyHtml = `<div class="sb-grid-2">${list.map(([k, v]) => `
@@ -140,7 +306,7 @@
             <div style="display:flex;flex-direction:column;gap:10px">
               <input id="nn-title" class="sb-input" placeholder="주제 제목 (예: 한중콘크리트 기온보정강도)" />
               <input id="nn-cat" class="sb-input" placeholder="분류 (예: 콘크리트, 토공, 기초)" />
-              <textarea id="nn-content" class="sb-textarea" placeholder="핵심 내용을 작성하세요. 중요 키워드를 중괄호 두 개로 감싸면 빈칸 암기 모드가 지원됩니다."></textarea>
+              <textarea id="nn-content" class="sb-textarea" placeholder="핵심 내용을 작성하세요. 중요 키워드를 중괄호 두 개로 감싸면 빈칸 암기·자동 채점이 지원됩니다."></textarea>
               <div><button type="button" id="nn-save" class="sb-btn sb-btn-primary">노트 저장</button></div>
             </div>
           </div>
@@ -150,7 +316,7 @@
       root.innerHTML = `
         <div class="sb-tabs-row">
           <div class="sb-tabs" role="tablist">
-            <button class="sb-tab ${tab==='core'?'active':''}" data-t="core">핵심 서브노트 (${(notes.length + userNotes.length).toLocaleString()})</button>
+            <button class="sb-tab ${tab==='core'?'active':''}" data-t="core">핵심 서브노트 (${allNotes.length.toLocaleString()})</button>
             <button class="sb-tab ${tab==='subcats'?'active':''}" data-t="subcats">세부주제 요약 (${subcats.length.toLocaleString()})</button>
             <button class="sb-tab ${tab==='diagrams'?'active':''}" data-t="diagrams">답안지 SVG 도해 (${Object.keys(diagrams).length})</button>
           </div>
@@ -159,25 +325,193 @@
         ${tab !== 'add' ? `
           <div class="sb-toolbar">
             <input id="c1-q" class="sb-input" value="${S().esc(q)}" placeholder="개념·키워드 검색..." />
-            ${tab === 'core' ? `<button type="button" id="c1-mask" class="sb-btn ${masked?'sb-btn-primary':''}">${masked ? '빈칸 모두 보기' : '빈칸 가리기 (암기)'}</button>` : ''}
+            ${tab === 'core' ? `
+              <select id="c1-cat" class="sb-select">
+                <option value="">전체 공종 (${allNotes.length})</option>
+                ${cats.map(c => `<option value="${S().esc(c)}" ${catFilter===c?'selected':''}>${S().esc(c)}</option>`).join('')}
+              </select>
+              <select id="c1-status" class="sb-select">
+                <option value="">전체 상태</option>
+                <option value="todo" ${statusFilter==='todo'?'selected':''}>미완료만 (${allNotes.length - masteredCnt})</option>
+                <option value="review" ${statusFilter==='review'?'selected':''}>복습 필요만</option>
+                <option value="mastered" ${statusFilter==='mastered'?'selected':''}>암기 완료만 (${masteredCnt})</option>
+              </select>
+              <button type="button" id="c1-mask" class="sb-btn ${masked?'sb-btn-primary':''}">${masked ? '빈칸 모두 보기' : '1단계 · 빈칸 가리기'}</button>
+            ` : ''}
           </div>
         ` : ''}
         ${bodyHtml}
       `;
-      root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; draw(); }));
-      root.querySelector('#c1-add-btn').addEventListener('click', () => { tab = (tab === 'add' ? 'core' : 'add'); draw(); });
+
+      root.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { stopAllTimers(); tab = b.dataset.t; draw(); }));
+      root.querySelector('#c1-add-btn').addEventListener('click', () => { stopAllTimers(); tab = (tab === 'add' ? 'core' : 'add'); draw(); });
       const cancelBtn = root.querySelector('#nn-cancel');
       if (cancelBtn) cancelBtn.addEventListener('click', () => { tab = 'core'; draw(); });
       const qi = root.querySelector('#c1-q');
       if (qi) qi.addEventListener('input', (e) => { q = e.target.value; draw(); });
+      const cf = root.querySelector('#c1-cat');
+      if (cf) cf.addEventListener('change', (e) => { catFilter = e.target.value; draw(); });
+      const sf = root.querySelector('#c1-status');
+      if (sf) sf.addEventListener('change', (e) => { statusFilter = e.target.value; draw(); });
       const mb = root.querySelector('#c1-mask');
       if (mb) mb.addEventListener('click', () => {
         masked = !masked;
         root.querySelectorAll('.sb-cloze').forEach(el => el.classList.toggle('masked', masked));
-        mb.textContent = masked ? '빈칸 모두 보기' : '빈칸 가리기 (암기)';
+        mb.textContent = masked ? '빈칸 모두 보기' : '1단계 · 빈칸 가리기';
         mb.classList.toggle('sb-btn-primary', masked);
       });
       if (masked) root.querySelectorAll('.sb-cloze').forEach(el => el.classList.add('masked'));
+
+      // Status buttons (복습 필요 / 암기 완료)
+      root.querySelectorAll('[data-c1-status]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.c1Status;
+          const val = btn.dataset.val;
+          const rec = getRec(id);
+          rec.status = (rec.status === val) ? '' : val;
+          rec.updatedAt = new Date().toISOString();
+          saveStudy();
+          S().bumpDaily(1);
+          draw();
+        });
+      });
+
+      // Open / Close 2단계·3단계 studio
+      root.querySelectorAll('[data-c1-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.c1Mode;
+          const nextMode = btn.dataset.mode;
+          if (activeTimers[id] && activeTimers[id].iv) { clearInterval(activeTimers[id].iv); delete activeTimers[id]; }
+          if (openStudio[id] === nextMode) {
+            delete openStudio[id];
+            delete showRefInStudio[id];
+          } else {
+            openStudio[id] = nextMode;
+            showRefInStudio[id] = false;
+            delete lastGrade[id];
+          }
+          draw();
+        });
+      });
+
+      // Toggle reference visibility inside studio
+      root.querySelectorAll('[data-c1-togref]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.c1Togref;
+          showRefInStudio[id] = !showRefInStudio[id];
+          draw();
+        });
+      });
+
+      // Live textarea line counter & Ctrl+Enter grading
+      root.querySelectorAll('[data-c1-input]').forEach(ta => {
+        const id = ta.dataset.c1Input;
+        const noteObj = allNotes.find(x => x.id === id);
+        const isTerm = noteObj && String(noteObj.session || '').includes('1교시');
+        ta.addEventListener('input', () => {
+          const rec = getRec(id);
+          if (openStudio[id] === 'sheet22') rec.sheet22 = ta.value;
+          else rec.skeleton = ta.value;
+          const el = root.querySelector('#l-cnt-' + CSS.escape(id));
+          if (el) el.innerHTML = `예상 분량: <strong>${countLines(ta.value)}</strong> / ${isTerm?'22':'66'}줄 · ${ta.value.length}자`;
+        });
+        ta.addEventListener('keydown', (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            const gbtn = root.querySelector(`[data-c1-grade="${CSS.escape(id)}"]`);
+            if (gbtn) gbtn.click();
+          }
+        });
+      });
+
+      // Save draft
+      root.querySelectorAll('[data-c1-save]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.c1Save;
+          const ta = root.querySelector(`[data-c1-input="${CSS.escape(id)}"]`);
+          const rec = getRec(id);
+          if (ta) {
+            if (openStudio[id] === 'sheet22') rec.sheet22 = ta.value;
+            else rec.skeleton = ta.value;
+          }
+          rec.updatedAt = new Date().toISOString();
+          saveStudy();
+          S().toast('연습 답안을 저장했습니다 (클라우드 자동동기화).');
+        });
+      });
+
+      // Grade & reveal reference
+      root.querySelectorAll('[data-c1-grade]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.c1Grade;
+          const noteObj = allNotes.find(x => x.id === id);
+          const ta = root.querySelector(`[data-c1-input="${CSS.escape(id)}"]`);
+          if (!noteObj || !ta) return;
+          const typed = ta.value;
+          const rec = getRec(id);
+          if (openStudio[id] === 'sheet22') rec.sheet22 = typed;
+          else rec.skeleton = typed;
+          rec.rounds = (rec.rounds || 0) + 1;
+          rec.updatedAt = new Date().toISOString();
+          const res = gradeText(noteObj.content || '', typed);
+          if (res.pct >= 80 && !rec.status) rec.status = 'mastered';
+          else if (res.pct < 50 && rec.status !== 'mastered') rec.status = 'review';
+          lastGrade[id] = res;
+          showRefInStudio[id] = true;
+          if (activeTimers[id] && activeTimers[id].iv) { clearInterval(activeTimers[id].iv); activeTimers[id].running = false; }
+          saveStudy();
+          S().bumpDaily(1);
+          S().toast(`채점 완료! 키워드 적중률 ${res.pct}% (누적 ${rec.rounds}회독)`);
+          draw();
+        });
+      });
+
+      // Timer toggle & reset
+      root.querySelectorAll('[data-t-toggle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.tToggle;
+          const noteObj = allNotes.find(x => x.id === id);
+          const isTerm = noteObj && String(noteObj.session || '').includes('1교시');
+          const defSec = openStudio[id] === 'sheet22' ? (isTerm ? 600 : 1500) : 300;
+          if (!activeTimers[id]) activeTimers[id] = { sec: defSec, total: defSec, running: false, iv: null };
+          const t = activeTimers[id];
+          if (t.running) {
+            clearInterval(t.iv); t.iv = null; t.running = false;
+            btn.textContent = '타이머 시작';
+          } else {
+            if (t.sec <= 0) t.sec = t.total;
+            t.running = true;
+            btn.textContent = '일시정지';
+            t.iv = setInterval(() => {
+              t.sec = Math.max(0, t.sec - 1);
+              const d = root.querySelector('#t-disp-' + CSS.escape(id));
+              if (d) d.textContent = fmtSec(t.sec);
+              if (t.sec <= 0) {
+                clearInterval(t.iv); t.iv = null; t.running = false;
+                const tb = root.querySelector(`[data-t-toggle="${CSS.escape(id)}"]`);
+                if (tb) tb.textContent = '타이머 시작';
+                S().toast('설정한 연습 시간이 종료되었습니다! 채점 및 정답 대조를 눌러 확인해 보세요.');
+              }
+            }, 1000);
+          }
+        });
+      });
+
+      root.querySelectorAll('[data-t-reset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.tReset;
+          const noteObj = allNotes.find(x => x.id === id);
+          const isTerm = noteObj && String(noteObj.session || '').includes('1교시');
+          const defSec = openStudio[id] === 'sheet22' ? (isTerm ? 600 : 1500) : 300;
+          if (activeTimers[id] && activeTimers[id].iv) clearInterval(activeTimers[id].iv);
+          activeTimers[id] = { sec: defSec, total: defSec, running: false, iv: null };
+          const d = root.querySelector('#t-disp-' + CSS.escape(id));
+          if (d) d.textContent = fmtSec(defSec);
+          const tb = root.querySelector(`[data-t-toggle="${CSS.escape(id)}"]`);
+          if (tb) tb.textContent = '타이머 시작';
+        });
+      });
+
       const sb = root.querySelector('#nn-save');
       if (sb) sb.addEventListener('click', () => {
         const title = root.querySelector('#nn-title').value.trim();
@@ -194,45 +528,6 @@
   }
 
   // ---- Chapter 02: Exam Bank (2,418 questions) ----
-  function buildPark138Section() {
-    const pk138 = D().parkAnswers138 || {};
-    const keys = Object.keys(pk138).sort((a, b) => (Number(pk138[a].period) - Number(pk138[b].period)) || (pk138[a].qno - pk138[b].qno));
-    if (!keys.length) return '';
-    return `
-      <details class="sb-card sb-park138">
-        <summary class="sb-park138-sum">
-          <span class="sb-badge accent">박효성 138회</span>
-          <span>기술사 박효성 님 '제138회' 교재양식 답안 ${keys.length}문항</span>
-          <span class="sb-park138-hint">펼치기 ▾</span>
-        </summary>
-        <p class="sb-park138-note">블로그에 '제138회'로 올라온 답안이라, 공식 제138회 문제지(1교시 호안공사와 수제공사 등)와 문항이 다릅니다. 공식 문제에 섞이지 않도록 기출은행 문항에는 붙이지 않고 여기에만 모았습니다.</p>
-        <div class="sb-park138-list">
-          ${keys.map(k => {
-            const e = pk138[k];
-            return `
-              <details class="sb-park138-item">
-                <summary>
-                  <span class="sb-badge mono">제138회 · ${e.period}교시 ${e.qno}번</span>
-                  <span class="sb-park138-q">${S().esc(e.question || e.postTitle || '')}</span>
-                  <span class="sb-park138-n">${e.images.length}장</span>
-                </summary>
-                <div class="sb-park-ans-pages">
-                  ${e.images.map((src, i) => `
-                    <figure class="sb-park-ans-page">
-                      <img src="../${S().esc(src)}" alt="박효성 138회 ${e.period}교시 ${e.qno}번 교재양식 답안 ${i + 1}쪽" loading="lazy" />
-                      <figcaption>${i + 1} / ${e.images.length}</figcaption>
-                    </figure>`).join('')}
-                </div>
-                <div class="sb-park-ans-foot">
-                  <a href="${S().esc(e.postUrl)}" target="_blank" rel="noopener" class="sb-bank-hw-btn rel">원문 블로그 글 보기 ↗</a>
-                  <span class="sb-park-ans-credit">기술사 박효성 네이버 블로그 · ${S().esc(e.date || '')}</span>
-                </div>
-              </details>`;
-          }).join('')}
-        </div>
-      </details>`;
-  }
-
   function renderCh02() {
     const root = document.getElementById('ch-app');
     const data = D().bank || {};
@@ -240,7 +535,6 @@
     const hwList = data.HANDWRITTEN_SAMPLES || [];
     const hwByQk = {};
     hwList.forEach(h => { if (h.qk) hwByQk[h.qk] = h; });
-    const parkAnswers = D().parkAnswers || {};
 
     // Concepts & model answers (TERM_ANSWERS 130, ESSAY_ANSWERS 48, SUBCAT_ANSWERS 144, INITIAL_NOTES 40, SVG_DIAGRAMS 12)
     const concepts = D().concepts || {};
@@ -453,29 +747,6 @@
         `);
       }
 
-      const pk = parkAnswers[qk];
-      if (pk && pk.images && pk.images.length) {
-        parts.push(`
-          <div class="sb-bank-ans-step">
-            <div class="sb-bank-ans-step-lbl">기술사 박효성 교재양식 답안 (${pk.images.length}쪽) · blog.naver.com/park48hs</div>
-            <details class="sb-park-ans">
-              <summary>답안 이미지 ${pk.images.length}장 펼쳐 보기</summary>
-              <div class="sb-park-ans-pages">
-                ${pk.images.map((src, i) => `
-                  <figure class="sb-park-ans-page">
-                    <img src="../${S().esc(src)}" alt="제${pk.round}회 ${pk.period}교시 ${pk.qno}번 교재양식 답안 ${i + 1}쪽" loading="lazy" />
-                    <figcaption>${i + 1} / ${pk.images.length}</figcaption>
-                  </figure>`).join('')}
-              </div>
-              <div class="sb-park-ans-foot">
-                <a href="${S().esc(pk.postUrl)}" target="_blank" rel="noopener" class="sb-bank-hw-btn rel">원문 블로그 글 보기 ↗</a>
-                <span class="sb-park-ans-credit">기술사 박효성 네이버 블로그 · ${S().esc(pk.date || '')}</span>
-              </div>
-            </details>
-          </div>
-        `);
-      }
-
       const typeLine = isTerm
         ? '1교시 용어 대제목 공식: 1.정의(개요) → 2.특징·종류(모식도) → 3.원인·대책·시공유의사항 → 4.현장적용(차별화)'
         : '2~4교시 서술 대제목 공식: 1.개요 → 2.분류·메커니즘(도해) → 3.원인·문제점 → 4.대책·시공관리(표) → 5.결론·현장사례';
@@ -499,7 +770,7 @@
     const cats = [...new Set(bank.map(r => r[3]))];
     const rounds = [...new Set(bank.map(r => r[0]))].sort((a, b) => b - a);
     let progress = S().loadJSON(S().KEYS.BANK, {});
-    let q = S().getQueryParam('q'), cat = '', round = '', period = '', page = 1, mockMode = false, hwOnly = false, parkOnly = false, exactOnly = false, expandAll = false;
+    let q = S().getQueryParam('q'), cat = '', round = '', period = '', page = 1, mockMode = false, hwOnly = false, exactOnly = false, expandAll = false;
     const openAnswers = new Set();
     const pageSize = 30;
     let shotsByKey = {};
@@ -580,11 +851,6 @@
             const hasRel = findRelatedHw(r, qk).length > 0;
             if (!hasMy && !hasExact && !hasRel) return false;
           }
-          if (parkOnly) {
-            const pNum = String(r[1]).replace(/\D/g, '');
-            const qk = `제${r[0]}회-${pNum}-${r[2]}`;
-            if (!parkAnswers[qk]) return false;
-          }
           return true;
         });
       }
@@ -594,7 +860,6 @@
 
       // Lookup map for lazy answer rendering on toggle
       const rowMetaByQk = {};
-      const park138Html = buildPark138Section();
 
       root.innerHTML = `
         <div class="sb-toolbar">
@@ -604,7 +869,6 @@
           <select id="b-per" class="sb-select"><option value="">전체 교시</option>${['1교시','2교시','3교시','4교시'].map(p => `<option value="${p}" ${period===p?'selected':''}>${p}</option>`).join('')}</select>
           <button type="button" id="b-exactonly" class="sb-btn ${exactOnly?'sb-btn-primary':''}">정밀 모범답안만</button>
           <button type="button" id="b-hwonly" class="sb-btn ${hwOnly?'sb-btn-primary':''}">수기답안만</button>
-          <button type="button" id="b-parkonly" class="sb-btn ${parkOnly?'sb-btn-primary':''}">박효성 답안만</button>
           <button type="button" id="b-expandall" class="sb-btn ${expandAll?'sb-btn-primary':''}">${expandAll ? '정답 모두 접기' : '정답 모두 펼치기'}</button>
           <button type="button" id="b-mock" class="sb-btn ${mockMode?'sb-btn-primary':''}">${mockMode ? '전체 목록 복귀' : '랜덤 모의고사'}</button>
         </div>
@@ -631,7 +895,6 @@
                     <span class="sb-badge accent mono">제${r[0]}회 (${r[7] || ''}) · ${S().esc(r[1])} ${r[2]}번</span>
                     <span class="sb-badge">${S().esc(r[3])} / ${S().esc(r[4])}</span>
                     ${exact ? `<span class="sb-badge blue">모범답안</span>` : ''}
-                    ${parkAnswers[qk] ? `<span class="sb-badge">교재답안 ${parkAnswers[qk].images.length}장</span>` : ''}
                     ${myShots.length ? `<span class="sb-badge blue">내 수기 ${myShots.length}장</span>` : ''}
                   </div>
                   <div style="display:flex;gap:4px">
@@ -676,7 +939,6 @@
             `;
           }).join('')}
         </div>
-        ${park138Html}
       `;
       root.querySelector('#b-q').addEventListener('input', e => { q = e.target.value; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-cat').addEventListener('change', e => { cat = e.target.value; page = 1; mockMode = false; draw(); });
@@ -684,7 +946,6 @@
       root.querySelector('#b-per').addEventListener('change', e => { period = e.target.value; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-exactonly').addEventListener('click', () => { exactOnly = !exactOnly; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-hwonly').addEventListener('click', () => { hwOnly = !hwOnly; page = 1; mockMode = false; draw(); });
-      root.querySelector('#b-parkonly').addEventListener('click', () => { parkOnly = !parkOnly; page = 1; mockMode = false; draw(); });
       root.querySelector('#b-expandall').addEventListener('click', () => {
         expandAll = !expandAll;
         if (!expandAll) openAnswers.clear();

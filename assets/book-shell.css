@@ -2019,79 +2019,149 @@ html.sb-focus-mode .sb-main {
   color: var(--accent);
 }
 
-/* v4.17 — 기술사 박효성 블로그 교재양식 답안 이미지 (02장 기출문제 은행) */
-.sb-park-ans {
-  margin-top: 8px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 8px 12px;
-  background: var(--bg-elev, rgba(127,127,127,0.04));
-}
-.sb-park-ans[open] {
-  border-color: var(--accent-2);
-  background: var(--surface, var(--bg-elev));
-}
-.sb-park-ans > summary {
-  cursor: pointer;
-  font-weight: 700;
-  font-size: 0.85rem;
-  color: var(--accent-2);
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.sb-park-ans > summary::-webkit-details-marker { display: none; }
-.sb-park-ans > summary::before { content: '▸'; font-size: 0.8rem; }
-.sb-park-ans[open] > summary::before { content: '▾'; }
-.sb-park-ans-pages {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 10px;
-}
-.sb-park-ans-page {
-  margin: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-  background: #fff;
-}
-.sb-park-ans-page img {
-  display: block;
-  width: 100%;
-  max-width: 620px;
-  height: auto;
-  margin: 0 auto;
-  cursor: zoom-in;
-}
-.sb-park-ans-page figcaption {
-  text-align: center;
-  font-size: 0.72rem;
-  color: var(--muted);
-  padding: 4px 0 6px;
-}
-.sb-park-ans-foot {
+/* v4.17 — 01장 3단계 실전 인출·뼈대 쓰기·22줄 타이머 스튜디오 */
+.sb-c1-stats {
   display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface, var(--bg-elev));
+  font-size: 0.83rem;
+  color: var(--text-2);
+}
+.sb-c1-stats strong { color: var(--text); }
+.sb-c1-card-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.sb-c1-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+.sb-c1-actions .sb-btn {
+  min-height: 32px;
+  padding: 4px 11px;
+  font-size: 0.79rem;
+}
+.sb-c1-studio {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1.5px solid var(--accent-2);
+  border-radius: 14px;
+  background: var(--bg-elev, rgba(127,127,127,0.03));
+}
+.sb-c1-studio-bar {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
   gap: 8px;
-  margin-top: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
 }
-.sb-park-ans-credit {
-  font-size: 0.74rem;
+.sb-c1-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--accent);
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface, #fff);
+}
+.sb-c1-hint {
+  font-size: 0.8rem;
   color: var(--muted);
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft, rgba(180,83,9,0.06));
 }
-
-/* v4.18 — 박효성 님 '138회' 교재양식 답안 (공식 138회와 문항 다름, 별도 블록) */
-.sb-park138 { margin-top: 18px; padding: 14px 18px; }
-.sb-park138-sum { cursor: pointer; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 700; list-style: none; }
-.sb-park138-sum::-webkit-details-marker { display: none; }
-.sb-park138-hint { margin-left: auto; font-size: 0.8rem; color: var(--muted); font-weight: 600; }
-.sb-park138-note { margin: 8px 0 10px; font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
-.sb-park138-list { display: flex; flex-direction: column; gap: 8px; }
-.sb-park138-item { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: var(--bg-elev, rgba(127,127,127,0.04)); }
-.sb-park138-item > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; list-style: none; font-size: 0.85rem; }
-.sb-park138-item > summary::-webkit-details-marker { display: none; }
-.sb-park138-q { font-weight: 600; }
-.sb-park138-n { margin-left: auto; font-size: 0.76rem; color: var(--muted); }
+.sb-c1-lined {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 28px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  background-color: var(--surface, #fff);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 27px,
+    rgba(127,127,127,0.18) 27px,
+    rgba(127,127,127,0.18) 28px
+  );
+  background-attachment: local;
+  resize: vertical;
+  min-height: 224px;
+}
+.sb-c1-lined.full22 {
+  min-height: 448px;
+}
+.sb-c1-grade {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface, #fff);
+}
+.sb-c1-grade-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.sb-c1-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.sb-c1-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.sb-c1-chip.hit {
+  background: rgba(22,163,74,0.13);
+  color: #15803d;
+}
+.sb-c1-chip.miss {
+  background: rgba(217,119,6,0.14);
+  color: #b45309;
+}
+[data-theme="dark"] .sb-c1-chip.hit { color: #86efac; }
+[data-theme="dark"] .sb-c1-chip.miss { color: #fcd34d; }
+.sb-c1-svg-box {
+  margin-top: 10px;
+  padding: 10px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-x: auto;
+}
