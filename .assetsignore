@@ -1,6 +1,12 @@
+.git/
+.github/
+.gitignore
+.nojekyll
+.assetsignore
 worker.js
 wrangler.jsonc
 README.md
 apps-script/
-.assetsignore
 deploy.bat
+node_modules/
+*.zip
