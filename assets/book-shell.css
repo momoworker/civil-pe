@@ -2165,3 +2165,206 @@ html.sb-focus-mode .sb-main {
   border-radius: 10px;
   overflow-x: auto;
 }
+
+
+/* ==========================================================================
+   v4.19 SVG Zoom Lightbox, Spacious Diagram Grid & Clean HW Answer Tags
+   ========================================================================== */
+.sb-svg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+@media (max-width: 820px) {
+  .sb-svg-grid { grid-template-columns: 1fr; }
+}
+.sb-svg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sb-svg-card-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.sb-svg-expand-btn {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  background: var(--surface-2, #f7f4ee);
+  color: var(--accent, #1b4965);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.sb-svg-expand-btn:hover {
+  background: var(--accent, #1b4965);
+  color: #ffffff;
+  border-color: var(--accent, #1b4965);
+}
+.sb-svg-preview {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.sb-svg-preview svg,
+.sb-c1-svg-box svg,
+.sb-bank-ans-svg svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.sb-svg-zoomable {
+  position: relative;
+  cursor: zoom-in;
+}
+.sb-svg-zoomable:hover {
+  border-color: var(--accent, #1b4965);
+  box-shadow: 0 4px 14px rgba(27, 73, 101, 0.10);
+}
+.sb-svg-zoom-badge {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  background: rgba(27, 73, 101, 0.88);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+/* Full-screen SVG Lightbox Modal */
+.sb-svg-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(4px);
+  padding: 20px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+}
+.sb-svg-modal.is-open { display: flex; }
+.sb-svg-modal-panel {
+  width: min(1240px, 96vw);
+  height: min(880px, 92vh);
+  background: #f8f6f1;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sb-svg-modal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  background: #ffffff;
+  border-bottom: 1px solid #e5e1d8;
+}
+.sb-svg-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sb-svg-modal-title {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+.sb-svg-modal-count {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #64748b;
+  background: #f1efe9;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.sb-svg-modal-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sb-svg-mbtn {
+  border: 1px solid #d6d1c4;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  min-height: 32px;
+}
+.sb-svg-mbtn:hover { background: #f1efe9; }
+.sb-svg-mzoom { min-width: 56px; text-align: center; }
+.sb-svg-mclose {
+  background: #1b4965;
+  color: #ffffff;
+  border-color: #1b4965;
+}
+.sb-svg-mclose:hover { background: #14374d; }
+.sb-svg-msep {
+  width: 1px;
+  height: 20px;
+  background: #e2ddd2;
+  margin: 0 4px;
+}
+.sb-svg-modal-stage {
+  flex: 1;
+  overflow: auto;
+  padding: 22px;
+  background: #ffffff;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  cursor: grab;
+}
+.sb-svg-modal-stage.is-dragging { cursor: grabbing; user-select: none; }
+.sb-svg-modal-canvas {
+  margin: auto;
+  transition: width 0.12s ease-out;
+  max-width: none;
+}
+.sb-svg-modal-canvas svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.sb-svg-modal-hint {
+  font-size: 0.76rem;
+  color: #64748b;
+  text-align: center;
+  padding: 8px 14px;
+  background: #f8f6f1;
+  border-top: 1px solid #e5e1d8;
+}
+
+/* Clean inline diagram/table callout inside handwritten answers */
+.sb-hw-diag {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  border-left: 3px solid #1b4965;
+  color: #334155;
+  font-size: 0.84rem;
+  font-weight: 500;
+}

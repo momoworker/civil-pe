@@ -11,7 +11,7 @@
 
   function formatHwRawText(raw) {
     return S().esc(raw || '')
-      .replace(/\[판독 불가\]|\[\?\]/g, '<span class="sb-hw-unk">판독 불가</span>')
+      .replace(/^(\[(?:도식|도해|그래프|순서도|공정도|표|상자|그림|4분면)[^\n]*\])$/gm, '<span class="sb-hw-diag">$1</span>')
       .replace(/^((?:[ⅠⅡⅢⅣⅤⅥ]|\d+\.)\s[^\n]+)/gm, '<span class="sb-hw-sec-hd">$1</span>');
   }
 
@@ -19,10 +19,9 @@
     if (!hwAns || (!hwAns.answer && !(hwAns.digest && hwAns.digest.length))) return '';
     const openAttr = (opts && opts.open) ? ' open' : '';
     const hasDigest = Array.isArray(hwAns.digest) && hwAns.digest.length > 0;
-    const statusLabel = hwAns.status === 'ok' ? '완전 판독' : '부분 판독';
     const summaryTitle = hasDigest
-      ? `수기답안 핵심 정리본 · 원문 텍스트 보기 (${statusLabel})`
-      : `손글씨 답안 텍스트로 보기 (${statusLabel})`;
+      ? '수기답안 핵심 정리본 · 원문 보기'
+      : '수기답안 텍스트 보기';
     const digestHtml = hasDigest ? `
       <div class="sb-hw-digest">
         <div class="sb-hw-digest-hd">
@@ -30,14 +29,14 @@
           <button type="button" class="sb-hw-copy-btn" data-hw-copy="${S().esc(opts && opts.id || '')}" data-hw-mode="digest">정리본 복사</button>
         </div>
         <ul class="sb-hw-digest-list">
-          ${hwAns.digest.map(it => `<li>${it.label ? `<strong>${S().esc(it.label)}:</strong> ` : ''}${S().esc(it.text).replace(/\[판독 불가\]/g, '<span class="sb-hw-unk">판독 불가</span>')}</li>`).join('')}
+          ${hwAns.digest.map(it => `<li>${it.label ? `<strong>${S().esc(it.label)}:</strong> ` : ''}${S().esc(it.text)}</li>`).join('')}
         </ul>
       </div>
     ` : '';
     const rawHtml = hwAns.answer ? `
       <div class="${hasDigest ? 'sb-hw-raw-wrap' : ''}">
         <div class="sb-hw-raw-hd">
-          <span>${hasDigest ? '손글씨 원문 판독 전문' : '손글씨 판독 텍스트'}</span>
+          <span>${hasDigest ? '답안 정리 전문' : '수기답안 전문'}</span>
           <button type="button" class="sb-hw-copy-btn" data-hw-copy="${S().esc(opts && opts.id || '')}" data-hw-mode="raw">전문 복사</button>
         </div>
         <div class="sb-hw-ans-body">${formatHwRawText(hwAns.answer)}</div>
@@ -48,7 +47,6 @@
         <summary>${summaryTitle}</summary>
         ${digestHtml}
         ${rawHtml}
-        ${hwAns.note ? `<div class="sb-hw-ans-note">${S().esc(hwAns.note)}</div>` : ''}
       </details>
     `;
   }
@@ -85,6 +83,165 @@
     negative_friction: '말뚝 부마찰력(Negative Skin Friction)',
     bridge_bearing: '교량 받침(탄성·포트·면진) 구조',
   };
+
+  // ---- Global Full-Screen SVG Zoom Lightbox (v4.19) ----
+  let _svgModalState = { keys: [], idx: 0, zoom: 100 };
+
+  function ensureSvgModal() {
+    let el = document.getElementById('sb-svg-lightbox');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'sb-svg-lightbox';
+    el.className = 'sb-svg-modal';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.innerHTML = `
+      <div class="sb-svg-modal-panel">
+        <div class="sb-svg-modal-bar">
+          <div class="sb-svg-modal-title-wrap">
+            <span class="sb-svg-modal-title" id="sb-svg-m-title"></span>
+            <span class="sb-svg-modal-count" id="sb-svg-m-count"></span>
+          </div>
+          <div class="sb-svg-modal-tools">
+            <button type="button" class="sb-svg-mbtn" data-svg-act="prev" title="이전 도해 (←)">← 이전</button>
+            <button type="button" class="sb-svg-mbtn" data-svg-act="next" title="다음 도해 (→)">다음 →</button>
+            <span class="sb-svg-msep"></span>
+            <button type="button" class="sb-svg-mbtn" data-svg-act="out" title="축소 (-)">−</button>
+            <button type="button" class="sb-svg-mbtn sb-svg-mzoom" data-svg-act="reset" id="sb-svg-m-pct" title="100% 초기화">100%</button>
+            <button type="button" class="sb-svg-mbtn" data-svg-act="in" title="확대 (+)">+</button>
+            <button type="button" class="sb-svg-mbtn" data-svg-act="fit" title="화면 맞춤">화면 맞춤</button>
+            <button type="button" class="sb-svg-mbtn sb-svg-mclose" data-svg-act="close" title="닫기 (Esc)">닫기</button>
+          </div>
+        </div>
+        <div class="sb-svg-modal-stage" id="sb-svg-m-stage">
+          <div class="sb-svg-modal-canvas" id="sb-svg-m-canvas"></div>
+        </div>
+        <div class="sb-svg-modal-hint">마우스 휠 또는 +/− 버튼으로 확대·축소 · 드래그로 이동 · ←/→ 도해 전환 · Esc 닫기</div>
+      </div>
+    `;
+    document.body.appendChild(el);
+
+    const stage = el.querySelector('#sb-svg-m-stage');
+    // Backdrop click closes
+    el.addEventListener('click', (e) => {
+      if (e.target === el) closeSvgModal();
+      const actBtn = e.target.closest && e.target.closest('[data-svg-act]');
+      if (!actBtn) return;
+      const act = actBtn.getAttribute('data-svg-act');
+      if (act === 'close') closeSvgModal();
+      else if (act === 'prev') stepSvgModal(-1);
+      else if (act === 'next') stepSvgModal(1);
+      else if (act === 'in') setSvgZoom(_svgModalState.zoom + 25);
+      else if (act === 'out') setSvgZoom(_svgModalState.zoom - 25);
+      else if (act === 'reset') setSvgZoom(100);
+      else if (act === 'fit') setSvgZoom(100);
+    });
+
+    // Mouse wheel zoom inside stage
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 20 : -20;
+      setSvgZoom(_svgModalState.zoom + delta);
+    }, { passive: false });
+
+    // Drag to pan inside stage
+    let dragging = false, sx = 0, sy = 0, sl = 0, st = 0;
+    stage.addEventListener('mousedown', (e) => {
+      dragging = true;
+      stage.classList.add('is-dragging');
+      sx = e.clientX; sy = e.clientY;
+      sl = stage.scrollLeft; st = stage.scrollTop;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      stage.scrollLeft = sl - (e.clientX - sx);
+      stage.scrollTop = st - (e.clientY - sy);
+    });
+    window.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false;
+      stage.classList.remove('is-dragging');
+    });
+
+    // Keyboard shortcuts when open
+    document.addEventListener('keydown', (e) => {
+      if (!el.classList.contains('is-open')) return;
+      if (e.key === 'Escape') closeSvgModal();
+      else if (e.key === 'ArrowLeft') stepSvgModal(-1);
+      else if (e.key === 'ArrowRight') stepSvgModal(1);
+      else if (e.key === '+' || e.key === '=') setSvgZoom(_svgModalState.zoom + 25);
+      else if (e.key === '-' || e.key === '_') setSvgZoom(_svgModalState.zoom - 25);
+      else if (e.key === '0') setSvgZoom(100);
+    });
+    return el;
+  }
+
+  function applySvgZoom() {
+    const canvas = document.getElementById('sb-svg-m-canvas');
+    const pctEl = document.getElementById('sb-svg-m-pct');
+    if (!canvas) return;
+    const z = _svgModalState.zoom;
+    canvas.style.width = `${z}%`;
+    if (pctEl) pctEl.textContent = `${z}%`;
+  }
+
+  function setSvgZoom(val) {
+    _svgModalState.zoom = Math.max(50, Math.min(260, Math.round(val)));
+    applySvgZoom();
+  }
+
+  function renderSvgModalContent() {
+    const diagrams = (D().concepts && D().concepts.SVG_DIAGRAMS) || {};
+    const key = _svgModalState.keys[_svgModalState.idx];
+    const svg = diagrams[key];
+    if (!svg) return;
+    const titleEl = document.getElementById('sb-svg-m-title');
+    const countEl = document.getElementById('sb-svg-m-count');
+    const canvas = document.getElementById('sb-svg-m-canvas');
+    const stage = document.getElementById('sb-svg-m-stage');
+    const prevBtn = document.querySelector('#sb-svg-lightbox [data-svg-act="prev"]');
+    const nextBtn = document.querySelector('#sb-svg-lightbox [data-svg-act="next"]');
+    if (titleEl) titleEl.textContent = SVG_TITLES[key] || key;
+    if (countEl) countEl.textContent = _svgModalState.keys.length > 1 ? `${_svgModalState.idx + 1} / ${_svgModalState.keys.length}` : '';
+    if (prevBtn) prevBtn.style.display = _svgModalState.keys.length > 1 ? '' : 'none';
+    if (nextBtn) nextBtn.style.display = _svgModalState.keys.length > 1 ? '' : 'none';
+    if (canvas) canvas.innerHTML = svg;
+    _svgModalState.zoom = 100;
+    applySvgZoom();
+    if (stage) { stage.scrollLeft = 0; stage.scrollTop = 0; }
+  }
+
+  function stepSvgModal(dir) {
+    const n = _svgModalState.keys.length;
+    if (n <= 1) return;
+    _svgModalState.idx = (_svgModalState.idx + dir + n) % n;
+    renderSvgModalContent();
+  }
+
+  function openSvgModal(key, customKeys) {
+    const diagrams = (D().concepts && D().concepts.SVG_DIAGRAMS) || {};
+    if (!diagrams[key]) return;
+    const keys = (Array.isArray(customKeys) && customKeys.length) ? customKeys : Object.keys(diagrams);
+    const idx = Math.max(0, keys.indexOf(key));
+    _svgModalState = { keys, idx, zoom: 100 };
+    const el = ensureSvgModal();
+    renderSvgModalContent();
+    el.classList.add('is-open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeSvgModal() {
+    const el = document.getElementById('sb-svg-lightbox');
+    if (el) el.classList.remove('is-open');
+    document.body.style.overflow = '';
+  }
+
+  document.addEventListener('click', (e) => {
+    const trigger = e.target.closest && e.target.closest('[data-svg-zoom]');
+    if (!trigger) return;
+    const key = trigger.getAttribute('data-svg-zoom');
+    if (key) openSvgModal(key);
+  });
 
   // ---- Chapter 01: Core Concepts, 3-Step Active Recall Studio, Subcat Answers, SVG Diagrams & Personal Notes ----
   function renderCh01() {
@@ -226,7 +383,10 @@
                   ${diagSvg ? `
                     <details class="sb-hw-ans" style="margin-top:10px">
                       <summary>답안지 표준 모식도 보기 (${S().esc(SVG_TITLES[n.diagramKey] || n.diagramKey)})</summary>
-                      <div class="sb-c1-svg-box">${diagSvg}</div>
+                      <div class="sb-c1-svg-box sb-svg-zoomable" data-svg-zoom="${S().esc(n.diagramKey)}" title="클릭하여 크게 확대 보기">
+                        ${diagSvg}
+                        <span class="sb-svg-zoom-badge">클릭하여 확대</span>
+                      </div>
                     </details>
                   ` : ''}
                 `}
@@ -290,12 +450,18 @@
           </div>
         `).join('')}</div>`;
       } else if (tab === 'diagrams') {
-        bodyHtml = `<div class="sb-grid-2">${Object.entries(diagrams).map(([k, svg]) => `
-          <div class="sb-card">
-            <h3 class="sb-h3" style="margin:0 0 10px">${S().esc(SVG_TITLES[k] || k)}</h3>
-            <div style="background:#ffffff;border-radius:10px;padding:12px;border:1px solid var(--border);overflow-x:auto">${svg}</div>
+        const diagEntries = Object.entries(diagrams).filter(([k]) => !q || (SVG_TITLES[k] || k).toLowerCase().includes(q) || k.toLowerCase().includes(q));
+        bodyHtml = diagEntries.length ? `<div class="sb-svg-grid">${diagEntries.map(([k, svg]) => `
+          <div class="sb-card sb-svg-card">
+            <div class="sb-svg-card-hd">
+              <h3 class="sb-h3" style="margin:0">${S().esc(SVG_TITLES[k] || k)}</h3>
+              <button type="button" class="sb-svg-expand-btn" data-svg-zoom="${S().esc(k)}">확대 보기</button>
+            </div>
+            <div class="sb-svg-preview sb-svg-zoomable" data-svg-zoom="${S().esc(k)}" title="클릭하여 크게 확대 보기">
+              ${svg}
+            </div>
           </div>
-        `).join('')}</div>`;
+        `).join('')}</div>` : `<div class="sb-card" style="text-align:center;color:var(--muted);padding:32px">검색어와 일치하는 도해가 없습니다.</div>`;
       } else if (tab === 'add') {
         bodyHtml = `
           <div class="sb-card">
@@ -720,7 +886,7 @@
       }
 
       if (relNote) {
-        const svgHtml = (relNote.diagramKey && svgDiagrams[relNote.diagramKey]) ? `<div class="sb-bank-ans-svg">${svgDiagrams[relNote.diagramKey]}</div>` : '';
+        const svgHtml = (relNote.diagramKey && svgDiagrams[relNote.diagramKey]) ? `<div class="sb-bank-ans-svg sb-svg-zoomable" data-svg-zoom="${S().esc(relNote.diagramKey)}" title="클릭하여 크게 확대 보기">${svgDiagrams[relNote.diagramKey]}<span class="sb-svg-zoom-badge">클릭하여 확대</span></div>` : '';
         parts.push(`
           <div>
             <div class="sb-bank-ans-head">
